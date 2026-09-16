@@ -1,0 +1,61 @@
+<h1 class="page-heading">Reports</h1>
+
+<div class="flex-gap mb-2">
+  <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); load()">
+    <option value="all">All</option>
+    <option value="pending">Pending</option>
+    <option value="resolved">Resolved</option>
+  </select>
+</div>
+
+@if (loading()) {
+  <p class="text-muted">Loading…</p>
+} @else if (reports().length === 0) {
+  <div class="empty-state">No reports found.</div>
+} @else {
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Car</th>
+          <th>Reported by</th>
+          <th>Reason</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (report of reports(); track report._id) {
+          <tr>
+            <td>{{ carLabel(report) }}</td>
+            <td>{{ reporterLabel(report) }}</td>
+            <td class="reason-cell">{{ report.reason }}</td>
+            <td><app-status-badge [status]="report.status" /></td>
+            <td>
+              <div class="flex-gap">
+                @if (report.status === 'pending') {
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    [disabled]="actingId() === report._id"
+                    (click)="resolve(report)"
+                  >
+                    Resolve
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="btn btn-danger btn-sm"
+                  [disabled]="actingId() === report._id"
+                  (click)="dismiss(report)"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

@@ -1,0 +1,50 @@
+.site-header {
+  background: var(--primary);
+  color: #fff;
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+}
+
+.brand {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #fff;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  font-weight: 600;
+}
+
+.nav a {
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 0.95rem;
+}
+
+.nav a:hover {
+  color: #fff;
+}
+
+.nav a.active {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.nav a.nav-highlight {
+  font-weight: 700;
+}
+
+@media (max-width: 700px) {
+  .nav {
+    gap: 0.9rem;
+    font-size: 0.85rem;
+  }
+}

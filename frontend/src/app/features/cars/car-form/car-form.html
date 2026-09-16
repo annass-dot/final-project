@@ -1,0 +1,138 @@
+<div class="container form-page">
+  <h1 class="page-heading">{{ isEdit ? 'Edit listing' : 'Add new listing' }}</h1>
+
+  @if (loading()) {
+    <p class="text-muted">Loading…</p>
+  } @else {
+    @if (errorMessage()) {
+      <div class="form-error-banner">{{ errorMessage() }}</div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="submit()" class="card form-card">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="brand">Brand</label>
+          <select id="brand" formControlName="brand">
+            <option value="">Select brand</option>
+            @for (brand of brands; track brand) {
+              <option [value]="brand">{{ brand }}</option>
+            }
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="model">Model</label>
+          <input id="model" type="text" formControlName="model" placeholder="e.g. Corolla" />
+        </div>
+      </div>
+
+      <div class="form-row three-col">
+        <div class="form-group">
+          <label for="year">Year</label>
+          <select id="year" formControlName="year">
+            @for (year of years; track year) {
+              <option [value]="year">{{ year }}</option>
+            }
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="mileage">Mileage (km)</label>
+          <input id="mileage" type="number" formControlName="mileage" min="0" placeholder="45000" />
+        </div>
+        <div class="form-group">
+          <label for="price">Price (EGP)</label>
+          <input id="price" type="number" formControlName="price" min="0" placeholder="850000" />
+        </div>
+      </div>
+
+      <div class="form-row three-col">
+        <div class="form-group">
+          <label for="condition">Condition</label>
+          <select id="condition" formControlName="condition">
+            <option value="new">New</option>
+            <option value="used">Used</option>
+            <option value="certified-pre-owned">Certified Pre-Owned</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="fuelType">Fuel type</label>
+          <select id="fuelType" formControlName="fuelType">
+            <option value="petrol">Petrol</option>
+            <option value="diesel">Diesel</option>
+            <option value="electric">Electric</option>
+            <option value="hybrid">Hybrid</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="transmission">Transmission</label>
+          <select id="transmission" formControlName="transmission">
+            <option value="automatic">Automatic</option>
+            <option value="manual">Manual</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="color">Color</label>
+          <input id="color" type="text" formControlName="color" placeholder="White" />
+        </div>
+        <div class="form-group">
+          <label for="city">City</label>
+          <select id="city" formControlName="city">
+            <option value="">Select city</option>
+            @for (city of cities; track city) {
+              <option [value]="city">{{ city }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="description">Description</label>
+        <textarea
+          id="description"
+          rows="4"
+          formControlName="description"
+          placeholder="Describe the car condition, features, reason for selling…"
+        ></textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Car photos</label>
+
+        @if (existingImages().length && newPreviews().length === 0) {
+          <div class="existing-images">
+            @for (img of existingImages(); track img) {
+              <img [src]="carImageUrl(img)" alt="Existing photo" />
+            }
+          </div>
+          <p class="text-muted upload-hint">Uploading new photos below will replace all current photos.</p>
+        }
+
+        <label class="upload-zone" for="photos">
+          @if (newPreviews().length) {
+            <div class="existing-images">
+              @for (preview of newPreviews(); track preview) {
+                <img [src]="preview" alt="New photo preview" />
+              }
+            </div>
+          } @else {
+            <span>📷 Click to upload photos</span>
+            <span class="text-muted upload-hint">JPG / PNG — max 5MB each — up to 10 photos</span>
+          }
+        </label>
+        <input id="photos" type="file" accept="image/*" multiple hidden (change)="onFilesSelected($event)" />
+      </div>
+
+      <div class="flex-gap mt-2">
+        <button type="submit" class="btn btn-primary" [disabled]="saving()">
+          @if (saving()) {
+            <span class="spinner"></span>
+          }
+          {{ isEdit ? 'Save changes' : 'Publish listing' }}
+        </button>
+        <button type="button" class="btn btn-secondary" (click)="cancel()">Cancel</button>
+      </div>
+    </form>
+  }
+</div>

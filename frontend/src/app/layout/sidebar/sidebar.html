@@ -1,0 +1,23 @@
+<aside class="sidebar">
+  <a class="sidebar-brand" routerLink="/">🚗 {{ brand }}</a>
+
+  <nav class="sidebar-nav">
+    @for (link of links; track link.path + link.label) {
+      <a
+        [routerLink]="link.path"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: !!link.exact }"
+      >
+        <span class="icon">{{ link.icon }}</span>
+        {{ link.label }}
+      </a>
+    }
+  </nav>
+
+  <div class="sidebar-footer">
+    <a href="javascript:void(0)" (click)="logout()">
+      <span class="icon">🚪</span>
+      Logout
+    </a>
+  </div>
+</aside>

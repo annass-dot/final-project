@@ -1,0 +1,91 @@
+<h1 class="page-heading">My dashboard</h1>
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-value">{{ activeCount() }}</div>
+    <div class="stat-label">Active listings</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value">{{ soldCount() }}</div>
+    <div class="stat-label">Sold</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value">{{ totalViews() | number }}</div>
+    <div class="stat-label">Total views</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value">{{ totalSaved() }}</div>
+    <div class="stat-label">Saved by others</div>
+  </div>
+</div>
+
+<div class="flex-between mb-2">
+  <h2>My listings</h2>
+</div>
+
+<div class="flex-gap mb-2">
+  <a routerLink="/sell" class="btn btn-primary">+ Add new car</a>
+  <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)">
+    <option value="all">All status</option>
+    <option value="pending">Pending</option>
+    <option value="active">Active</option>
+    <option value="sold">Sold</option>
+    <option value="rejected">Rejected</option>
+  </select>
+</div>
+
+@if (loading()) {
+  <p class="text-muted">Loading…</p>
+} @else if (filteredCars().length === 0) {
+  <div class="empty-state">No listings yet.</div>
+} @else {
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Car</th>
+          <th>Price</th>
+          <th>Views</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (car of filteredCars(); track car._id) {
+          <tr>
+            <td>{{ car.brand }} {{ car.model }} {{ car.year }}</td>
+            <td>{{ car.price | number }} EGP</td>
+            <td>{{ car.views }}</td>
+            <td><app-status-badge [status]="car.status" /></td>
+            <td>
+              <div class="flex-gap">
+                <a [routerLink]="['/cars', car._id]" class="btn btn-secondary btn-sm">View</a>
+                @if (car.status !== 'sold') {
+                  <a [routerLink]="['/cars', car._id, 'edit']" class="btn btn-secondary btn-sm">Edit</a>
+                }
+                @if (car.status === 'active') {
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    [disabled]="actingId() === car._id"
+                    (click)="markSold(car)"
+                  >
+                    Mark sold
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="btn btn-danger btn-sm"
+                  [disabled]="actingId() === car._id"
+                  (click)="deleteCar(car)"
+                >
+                  Delete
+                </button>
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

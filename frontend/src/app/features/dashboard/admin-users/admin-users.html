@@ -1,0 +1,45 @@
+<h1 class="page-heading">Users</h1>
+
+@if (loading()) {
+  <p class="text-muted">Loading…</p>
+} @else if (users().length === 0) {
+  <div class="empty-state">No users found.</div>
+} @else {
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Phone</th>
+          <th>Role</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (user of users(); track user._id) {
+          <tr>
+            <td>{{ user.firstName }} {{ user.lastName }}</td>
+            <td>{{ user.email }}</td>
+            <td>{{ user.phone || '—' }}</td>
+            <td><span class="badge badge-neutral">{{ user.role }}</span></td>
+            <td>
+              @if (user._id !== currentUserId) {
+                <button
+                  type="button"
+                  class="btn btn-danger btn-sm"
+                  [disabled]="actingId() === user._id"
+                  (click)="deleteUser(user)"
+                >
+                  Delete
+                </button>
+              } @else {
+                <span class="text-muted">You</span>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

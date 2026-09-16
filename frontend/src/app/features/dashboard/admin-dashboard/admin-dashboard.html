@@ -1,0 +1,87 @@
+<h1 class="page-heading">Admin dashboard</h1>
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-value">{{ totalUsers() }}</div>
+    <div class="stat-label">Total users</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value">{{ activeListings() }}</div>
+    <div class="stat-label">Active listings</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value">{{ soldToday() }}</div>
+    <div class="stat-label">Sold today</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value">{{ pendingReports() }}</div>
+    <div class="stat-label">Pending reports</div>
+  </div>
+</div>
+
+<h2>Recent listings</h2>
+
+<div class="flex-gap mb-2">
+  <input type="text" placeholder="Search listings…" [formField]="filters.search" (keyup.enter)="loadCars()" />
+  <select [formField]="filters.status" (change)="loadCars()">
+    <option value="all">All status</option>
+    <option value="pending">Pending</option>
+    <option value="active">Active</option>
+    <option value="sold">Sold</option>
+    <option value="rejected">Rejected</option>
+  </select>
+  <button type="button" class="btn btn-secondary" (click)="loadCars()">Search</button>
+</div>
+
+@if (loading()) {
+  <p class="text-muted">Loading…</p>
+} @else if (cars().length === 0) {
+  <div class="empty-state">No listings found.</div>
+} @else {
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Car</th>
+          <th>Seller</th>
+          <th>Price</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (car of cars(); track car._id) {
+          <tr>
+            <td>{{ car.brand }} {{ car.model }} {{ car.year }}</td>
+            <td>{{ ownerName(car) }}</td>
+            <td>{{ car.price | number }} EGP</td>
+            <td><app-status-badge [status]="car.status" /></td>
+            <td>
+              <div class="flex-gap">
+                <select
+                  class="status-select"
+                  [value]="car.status"
+                  [disabled]="actingId() === car._id"
+                  (change)="changeStatus(car, $any($event.target).value)"
+                >
+                  <option value="pending">Pending</option>
+                  <option value="active">Active</option>
+                  <option value="sold">Sold</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+                <button
+                  type="button"
+                  class="btn btn-danger btn-sm"
+                  [disabled]="actingId() === car._id"
+                  (click)="remove(car)"
+                >
+                  Remove
+                </button>
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

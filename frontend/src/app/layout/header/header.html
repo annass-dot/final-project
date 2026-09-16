@@ -1,0 +1,25 @@
+<header class="site-header">
+  <div class="container header-inner">
+    <a routerLink="/" class="brand">🚗 SiarHub</a>
+
+    <nav class="nav">
+      @if (!isLoggedIn()) {
+        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
+        <a routerLink="/cars" routerLinkActive="active">Browse Cars</a>
+        <a routerLink="/register" routerLinkActive="active">Sell Your Car</a>
+        <a routerLink="/login" routerLinkActive="active" class="nav-highlight">Login</a>
+      } @else if (isAdmin()) {
+        <a [routerLink]="dashboardLink()" routerLinkActive="active">Dashboard</a>
+        <a [routerLink]="dashboardLink()" routerLinkActive="active">My Listings</a>
+        <a href="javascript:void(0)" (click)="logout()">Logout</a>
+      } @else {
+        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
+        <a routerLink="/cars" routerLinkActive="active">Browse Cars</a>
+        <a routerLink="/saved" routerLinkActive="active">Saved Cars</a>
+        <a [routerLink]="dashboardLink()" routerLinkActive="active">Dashboard</a>
+        <a routerLink="/profile" routerLinkActive="active">Profile</a>
+        <a href="javascript:void(0)" (click)="logout()">Logout</a>
+      }
+    </nav>
+  </div>
+</header>

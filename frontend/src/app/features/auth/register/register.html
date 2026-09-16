@@ -1,0 +1,63 @@
+<div class="auth-page">
+  <div class="card auth-card">
+    <h1 class="auth-title">Create Account</h1>
+
+    @if (errorMessage()) {
+      <div class="form-error-banner">{{ errorMessage() }}</div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      @if (avatarPreview()) {
+        <img [src]="avatarPreview()" class="avatar-preview" alt="Avatar preview" />
+      }
+      <div class="form-group">
+        <label for="avatar">Profile photo (optional)</label>
+        <input id="avatar" type="file" accept="image/*" (change)="onFileSelected($event)" />
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="firstName">First name</label>
+          <input id="firstName" type="text" formControlName="firstName" placeholder="Ahmed" />
+        </div>
+        <div class="form-group">
+          <label for="lastName">Last name</label>
+          <input id="lastName" type="text" formControlName="lastName" placeholder="Mohamed" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="phone">Phone number</label>
+        <input id="phone" type="tel" formControlName="phone" placeholder="010 0000 0000" />
+        @if (form.controls.phone.touched && form.controls.phone.invalid) {
+          <div class="field-error">Enter a valid phone number</div>
+        }
+      </div>
+
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input id="email" type="email" formControlName="email" placeholder="example@email.com" />
+        @if (form.controls.email.touched && form.controls.email.invalid) {
+          <div class="field-error">A valid email is required</div>
+        }
+      </div>
+
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input id="password" type="password" formControlName="password" placeholder="At least 8 characters" />
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <div class="field-error">Password must be at least 8 characters</div>
+        }
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block" [disabled]="loading()">
+        @if (loading()) {
+          <span class="spinner"></span>
+        }
+        Create Account
+      </button>
+    </form>
+
+    <p class="auth-footer-link">Already have an account? <a routerLink="/login">Login</a></p>
+  </div>
+</div>

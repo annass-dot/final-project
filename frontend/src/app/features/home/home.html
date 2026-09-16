@@ -1,0 +1,44 @@
+<section class="hero">
+  <div class="container">
+    <h1>Find Your Next Car in Egypt</h1>
+    <p class="hero-sub">Thousands of new and used cars from trusted sellers.</p>
+
+    <form [formGroup]="searchForm" (ngSubmit)="search()" class="search-bar card">
+      <select formControlName="brand">
+        <option value="">Brand</option>
+        @for (brand of brands; track brand) {
+          <option [value]="brand">{{ brand }}</option>
+        }
+      </select>
+
+      <input type="text" formControlName="model" placeholder="Model" />
+
+      <select formControlName="year">
+        <option value="">Year</option>
+        @for (year of years; track year) {
+          <option [value]="year">{{ year }}</option>
+        }
+      </select>
+
+      <input type="number" formControlName="maxPrice" placeholder="Max price" />
+
+      <button type="submit" class="btn btn-primary">🔍 Search</button>
+    </form>
+  </div>
+</section>
+
+<section class="container recent-section">
+  <h2>Recently added</h2>
+
+  @if (loading()) {
+    <p class="text-muted">Loading cars…</p>
+  } @else if (recentCars().length === 0) {
+    <div class="empty-state">No cars available yet.</div>
+  } @else {
+    <div class="car-grid">
+      @for (car of recentCars(); track car._id) {
+        <app-car-card [car]="car" />
+      }
+    </div>
+  }
+</section>

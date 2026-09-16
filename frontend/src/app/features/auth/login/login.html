@@ -1,0 +1,38 @@
+<div class="auth-page">
+  <div class="card auth-card">
+    <h1 class="auth-title">Login</h1>
+
+    @if (errorMessage()) {
+      <div class="form-error-banner">{{ errorMessage() }}</div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input id="email" type="email" formControlName="email" placeholder="example@email.com" />
+        @if (form.controls.email.touched && form.controls.email.invalid) {
+          <div class="field-error">A valid email is required</div>
+        }
+      </div>
+
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input id="password" type="password" formControlName="password" placeholder="********" />
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <div class="field-error">Password is required</div>
+        }
+      </div>
+
+      <a href="javascript:void(0)" class="forgot-link">Forgot password?</a>
+
+      <button type="submit" class="btn btn-primary btn-block" [disabled]="loading()">
+        @if (loading()) {
+          <span class="spinner"></span>
+        }
+        Login
+      </button>
+    </form>
+
+    <p class="auth-footer-link">Don't have an account? <a routerLink="/register">Register</a></p>
+  </div>
+</div>

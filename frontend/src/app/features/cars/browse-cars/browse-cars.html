@@ -1,0 +1,58 @@
+<div class="container browse-page">
+  <form [formGroup]="filterForm" (ngSubmit)="applyFilters()" class="filter-bar card">
+    <select formControlName="brand">
+      <option value="">All Brands</option>
+      @for (brand of brands; track brand) {
+        <option [value]="brand">{{ brand }}</option>
+      }
+    </select>
+
+    <select formControlName="city">
+      <option value="">All Cities</option>
+      @for (city of cities; track city) {
+        <option [value]="city">{{ city }}</option>
+      }
+    </select>
+
+    <select formControlName="condition">
+      <option value="">Condition</option>
+      <option value="new">New</option>
+      <option value="used">Used</option>
+      <option value="certified-pre-owned">Certified Pre-Owned</option>
+    </select>
+
+    <select formControlName="sort">
+      <option value="-createdAt">Newest first</option>
+      <option value="price">Price (low-high)</option>
+      <option value="-price">Price (high-low)</option>
+    </select>
+
+    <select formControlName="minYear">
+      <option value="">Min year</option>
+      @for (year of [2026,2024,2022,2020,2018,2015,2010,2005,2000]; track year) {
+        <option [value]="year">{{ year }}</option>
+      }
+    </select>
+
+    <button type="submit" class="btn btn-primary">Apply filters</button>
+    <button type="button" class="btn btn-secondary" (click)="resetFilters()">Reset</button>
+  </form>
+
+  <p class="results-count text-muted">
+    Showing {{ cars().length }} of {{ pagination().total }} results
+  </p>
+
+  @if (loading()) {
+    <p class="text-muted">Loading cars…</p>
+  } @else if (cars().length === 0) {
+    <div class="empty-state">No cars match your filters.</div>
+  } @else {
+    <div class="car-grid">
+      @for (car of cars(); track car._id) {
+        <app-car-card [car]="car" />
+      }
+    </div>
+  }
+
+  <app-pagination [pagination]="pagination()" (pageChange)="onPageChange($event)" />
+</div>

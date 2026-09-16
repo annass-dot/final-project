@@ -1,0 +1,11 @@
+@if (pagination().totalPages > 1) {
+  <div class="pagination">
+    <button class="btn btn-secondary btn-sm" [disabled]="!hasPrev()" (click)="goTo(pagination().page - 1)">
+      ‹ Prev
+    </button>
+    <span class="page-info">Page {{ pagination().page }} of {{ pagination().totalPages }}</span>
+    <button class="btn btn-secondary btn-sm" [disabled]="!hasNext()" (click)="goTo(pagination().page + 1)">
+      Next ›
+    </button>
+  </div>
+}

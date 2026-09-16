@@ -1,0 +1,192 @@
+@if (loading()) {
+  <p class="text-muted text-center mt-3">Loading car…</p>
+} @else if (!car()) {
+  <div class="empty-state">Car not found. <a routerLink="/cars">Back to Browse</a></div>
+} @else {
+  <div class="gallery-main" [class.clickable]="activeImageUrl()" (click)="openLightbox()">
+    @if (activeImageUrl()) {
+      <img [src]="activeImageUrl()" [alt]="car()!.title" />
+      <span class="expand-hint">⤢ Click to expand</span>
+      @if (images().length > 1) {
+        <span class="photo-count">📷 {{ activePhotoIndex() + 1 }} / {{ images().length }}</span>
+      }
+    } @else {
+      <svg viewBox="0 0 64 40" class="placeholder-icon-lg">
+        <path
+          d="M8 28 L12 16 Q14 12 20 12 L44 12 Q50 12 52 16 L56 28 L56 32 Q56 34 54 34 L50 34 Q48 34 48 32 L48 30 L16 30 L16 32 Q16 34 14 34 L10 34 Q8 34 8 32 Z"
+          fill="currentColor"
+        />
+        <circle cx="18" cy="32" r="4" fill="currentColor" />
+        <circle cx="46" cy="32" r="4" fill="currentColor" />
+      </svg>
+    }
+  </div>
+
+  @if (images().length > 1) {
+    <div class="container thumb-row">
+      @for (url of imageUrls(); track $index; let i = $index) {
+        <button
+          type="button"
+          class="thumb"
+          [class.active]="i === activePhotoIndex()"
+          (click)="selectPhoto(i)"
+        >
+          <img [src]="url" [alt]="'Photo ' + (i + 1)" />
+        </button>
+      }
+    </div>
+  }
+
+  <div class="container details-layout">
+    <div class="details-main">
+      <div class="flex-between mb-1">
+        <h1 class="car-title">{{ car()!.brand }} {{ car()!.model }} {{ car()!.year }} — {{ car()!.transmission === 'manual' ? 'Manual' : 'Automatic' }}</h1>
+        @if (car()!.status !== 'active') {
+          <app-status-badge [status]="car()!.status" />
+        }
+      </div>
+      <p class="car-price">{{ car()!.price | number }} EGP</p>
+
+      <div class="spec-grid">
+        <div class="spec"><span class="spec-label">Brand</span><span class="spec-value">{{ car()!.brand }}</span></div>
+        <div class="spec"><span class="spec-label">Model</span><span class="spec-value">{{ car()!.model }}</span></div>
+        <div class="spec"><span class="spec-label">Year</span><span class="spec-value">{{ car()!.year }}</span></div>
+        <div class="spec"><span class="spec-label">Mileage</span><span class="spec-value">{{ car()!.mileage ?? 0 | number }} km</span></div>
+        <div class="spec"><span class="spec-label">Fuel type</span><span class="spec-value">{{ car()!.fuelType || '—' }}</span></div>
+        <div class="spec"><span class="spec-label">Color</span><span class="spec-value">{{ car()!.color || '—' }}</span></div>
+        <div class="spec"><span class="spec-label">Transmission</span><span class="spec-value">{{ car()!.transmission || '—' }}</span></div>
+        <div class="spec"><span class="spec-label">City</span><span class="spec-value">{{ car()!.city }}</span></div>
+      </div>
+
+      <h3 class="mt-3">Description</h3>
+      <p class="text-muted">{{ car()!.description || 'No description provided.' }}</p>
+    </div>
+
+    <div class="details-side">
+      <div class="card seller-card">
+        <div class="seller-avatar">
+          @if (ownerImageUrl()) {
+            <img [src]="ownerImageUrl()" alt="Seller avatar" />
+          } @else {
+            <span>👤</span>
+          }
+        </div>
+        <div class="seller-name">{{ owner()?.firstName }} {{ owner()?.lastName }}</div>
+        <div class="seller-city text-muted">📍 {{ car()!.city }}</div>
+
+        @if (!isOwnCar()) {
+          <button type="button" class="btn btn-primary btn-block mt-2" (click)="showPhone.set(!showPhone())">
+            📞 {{ showPhone() ? (owner()?.phone || 'Not provided') : 'Show number' }}
+          </button>
+
+          <button type="button" class="btn btn-outline btn-block mt-1" (click)="showChatInfo.set(!showChatInfo())">
+            💬 {{ showChatInfo() ? (owner()?.email || 'Not provided') : 'Chat' }}
+          </button>
+        }
+      </div>
+
+      @if (!isOwnCar()) {
+        <button
+          type="button"
+          class="btn btn-secondary btn-block mt-2"
+          [disabled]="savingFavorite()"
+          (click)="toggleFavorite()"
+        >
+          {{ isFavorite() ? '💔 Remove from saved' : '🤍 Save car' }}
+        </button>
+
+        @if (!showReportForm() && !reportSent()) {
+          <button type="button" class="report-link" (click)="showReportForm.set(true)">⚑ Report listing</button>
+        }
+        @if (reportSent()) {
+          <p class="text-muted mt-1">Thanks — your report was submitted.</p>
+        }
+        @if (showReportForm()) {
+          <!-- Template-driven form: validation rules live in the template (required, minlength),
+               NgForm tracks state, and reportReason is two-way bound with classic [(ngModel)]. -->
+          <form class="card report-panel mt-2" #reportForm="ngForm" (ngSubmit)="submitReport()">
+            <label for="reportReason">Why are you reporting this listing?</label>
+            <textarea
+              id="reportReason"
+              name="reason"
+              rows="3"
+              required
+              minlength="10"
+              #reasonField="ngModel"
+              [(ngModel)]="reportReason"
+            ></textarea>
+            @if (reasonField.touched && reasonField.invalid) {
+              <div class="field-error">
+                @if (reasonField.errors?.['required']) {
+                  Please describe the issue.
+                } @else if (reasonField.errors?.['minlength']) {
+                  Please write at least 10 characters.
+                }
+              </div>
+            }
+            <div class="flex-gap mt-1">
+              <button type="submit" class="btn btn-primary btn-sm" [disabled]="reportForm.invalid">Submit</button>
+              <button type="button" class="btn btn-secondary btn-sm" (click)="showReportForm.set(false)">Cancel</button>
+            </div>
+          </form>
+        }
+      }
+    </div>
+  </div>
+
+  <!-- Fullscreen lightbox -->
+  @if (lightboxOpen() && activeImageUrl()) {
+    <div class="lightbox" (click)="closeLightbox()">
+      <button type="button" class="lb-close" (click)="closeLightbox()" aria-label="Close">✕</button>
+
+      @if (images().length > 1) {
+        <button type="button" class="lb-nav lb-prev" (click)="prevPhoto(); $event.stopPropagation()" aria-label="Previous">‹</button>
+        <button type="button" class="lb-nav lb-next" (click)="nextPhoto(); $event.stopPropagation()" aria-label="Next">›</button>
+      }
+
+      <div
+        class="lb-stage"
+        (click)="$event.stopPropagation()"
+        (wheel)="onWheel($event)"
+      >
+        <img
+          class="lb-image"
+          [src]="activeImageUrl()"
+          [alt]="car()!.title"
+          [style.transform]="imageTransform()"
+          [style.cursor]="zoom() > 1 ? 'grab' : 'default'"
+          (pointerdown)="onPointerDown($event)"
+          (pointermove)="onPointerMove($event)"
+          (pointerup)="onPointerUp()"
+          (pointerleave)="onPointerUp()"
+          draggable="false"
+        />
+      </div>
+
+      <div class="lb-toolbar" (click)="$event.stopPropagation()">
+        <button type="button" (click)="zoomOut()" [disabled]="zoom() <= 1" aria-label="Zoom out">−</button>
+        <span class="lb-zoom-label">{{ (zoom() * 100).toFixed(0) }}%</span>
+        <button type="button" (click)="zoomIn()" [disabled]="zoom() >= 4" aria-label="Zoom in">+</button>
+        <button type="button" class="lb-reset" (click)="resetZoom()" [disabled]="zoom() === 1">Reset</button>
+        @if (images().length > 1) {
+          <span class="lb-counter">{{ activePhotoIndex() + 1 }} / {{ images().length }}</span>
+        }
+      </div>
+
+      @if (images().length > 1) {
+        <div class="lb-thumbs" (click)="$event.stopPropagation()">
+          @for (url of imageUrls(); track $index; let i = $index) {
+            <button
+              type="button"
+              class="lb-thumb"
+              [class.active]="i === activePhotoIndex()"
+              (click)="selectPhoto(i)"
+            >
+              <img [src]="url" [alt]="'Photo ' + (i + 1)" />
+            </button>
+          }
+        </div>
+      }
+    </div>
+  }
+}

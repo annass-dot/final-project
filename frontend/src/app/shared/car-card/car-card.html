@@ -1,0 +1,35 @@
+<a class="car-card card" [routerLink]="['/cars', car()._id]">
+  <div class="car-card-media">
+    @if (imageUrl()) {
+      <img [src]="imageUrl()" [alt]="car().title" />
+    } @else {
+      <svg viewBox="0 0 64 40" class="placeholder-icon">
+        <path
+          d="M8 28 L12 16 Q14 12 20 12 L44 12 Q50 12 52 16 L56 28 L56 32 Q56 34 54 34 L50 34 Q48 34 48 32 L48 30 L16 30 L16 32 Q16 34 14 34 L10 34 Q8 34 8 32 Z"
+          fill="currentColor"
+        />
+        <circle cx="18" cy="32" r="4" fill="currentColor" />
+        <circle cx="46" cy="32" r="4" fill="currentColor" />
+      </svg>
+    }
+    @if (showStatus()) {
+      <div class="car-card-status"><app-status-badge [status]="car().status" /></div>
+    }
+    @if (removable()) {
+      <button type="button" class="car-card-remove" (click)="onRemove($event)" aria-label="Remove">✕</button>
+    }
+  </div>
+
+  <div class="car-card-body">
+    <h3 class="car-card-title">{{ car().brand }} {{ car().model }} {{ car().year }}</h3>
+    <p class="car-card-price">{{ car().price | number }} EGP</p>
+    <p class="car-card-meta">
+      {{ car().city }} &middot; {{ car().mileage ?? 0 | number }} km &middot;
+      @switch (car().transmission) {
+        @case ('manual') { Manual }
+        @case ('automatic') { Auto }
+        @default { — }
+      }
+    </p>
+  </div>
+</a>

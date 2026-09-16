@@ -1,0 +1,15 @@
+<div class="container saved-page">
+  <h1 class="page-heading">Saved cars</h1>
+
+  @if (loading()) {
+    <p class="text-muted">Loading…</p>
+  } @else if (cars().length === 0) {
+    <div class="empty-state">You haven't saved any cars yet.</div>
+  } @else {
+    <div class="car-grid">
+      @for (car of cars(); track car._id) {
+        <app-car-card [car]="car" [showStatus]="true" [removable]="true" (remove)="unsave(car)" />
+      }
+    </div>
+  }
+</div>
