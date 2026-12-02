@@ -1,0 +1,588 @@
+openapi: 3.0.3
+info:
+  title: SiarHub API
+  version: 1.0.0
+  description: |
+    REST API for **SiarHub**, a moderated multi-user car marketplace.
+
+    * All endpoints are versioned under `/api/v1`.
+    * Responses use the envelope `{ status, message, data }`; errors add an optional `errors[]` with field details.
+    * Authentication: send the short-lived access token as `Authorization: Bearer <token>`.
+      A rotating refresh token is stored in an HTTP-only cookie (`refreshToken`) and exchanged at `POST /auth/refresh`.
+    * Roles: `user`, `moderator`, `admin`.
+    * Real-time events are delivered over Socket.IO (see the README).
+servers:
+  - url: /api/v1
+    description: Current host
+tags:
+  - name: Health
+  - name: Auth
+  - name: Cars
+  - name: Users
+  - name: Reports
+  - name: Reviews
+  - name: Conversations
+  - name: Notifications
+  - name: Admin
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refreshToken
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, example: 665f1c2a9b1e8a3d4c5b6a71 }
+    page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100 }
+  responses:
+    BadRequest:
+      description: Invalid input
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Unauthorized:
+      description: Missing or invalid token
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Forbidden:
+      description: Authenticated but not allowed (role or ownership)
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: Resource not found
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Conflict:
+      description: Duplicate resource
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Unprocessable:
+      description: Validation failed
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    TooManyRequests:
+      description: Rate limit exceeded
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  schemas:
+    Error:
+      type: object
+      properties:
+        status: { type: string, enum: [fail, error] }
+        message: { type: string }
+        data: { nullable: true }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+    Pagination:
+      type: object
+      properties:
+        total: { type: integer }
+        page: { type: integer }
+        limit: { type: integer }
+        totalPages: { type: integer }
+    User:
+      type: object
+      properties:
+        _id: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [user, moderator, admin] }
+        isActive: { type: boolean }
+        phone: { type: string }
+        imageUrl: { type: string }
+        favoriteCars: { type: array, items: { type: string } }
+        createdAt: { type: string, format: date-time }
+    AuthPayload:
+      type: object
+      properties:
+        accessToken: { type: string }
+        user: { $ref: "#/components/schemas/User" }
+    Car:
+      type: object
+      properties:
+        _id: { type: string }
+        title: { type: string }
+        owner: { oneOf: [{ type: string }, { $ref: "#/components/schemas/User" }] }
+        brand: { type: string }
+        model: { type: string }
+        year: { type: integer }
+        category: { type: string, enum: [sedan, suv, truck, coupe, convertible, hatchback, motorcycle] }
+        condition: { type: string, enum: [new, used, certified-pre-owned] }
+        fuelType: { type: string, enum: [petrol, diesel, electric, hybrid] }
+        transmission: { type: string, enum: [automatic, manual] }
+        mileage: { type: integer }
+        description: { type: string }
+        price: { type: number }
+        color: { type: string }
+        city: { type: string }
+        status: { type: string, enum: [pending, active, sold, rejected] }
+        rejectionReason: { type: string }
+        views: { type: integer }
+        inquiries: { type: integer }
+        images: { type: array, items: { type: string, format: uri } }
+        createdAt: { type: string, format: date-time }
+    CarInput:
+      type: object
+      required: [title, brand, model, year, price, condition, city]
+      properties:
+        title: { type: string, minLength: 3, maxLength: 100 }
+        brand: { type: string }
+        model: { type: string }
+        year: { type: integer, minimum: 1980 }
+        price: { type: number, minimum: 0 }
+        condition: { type: string, enum: [new, used, certified-pre-owned] }
+        city: { type: string }
+        category: { type: string }
+        fuelType: { type: string }
+        transmission: { type: string }
+        mileage: { type: integer }
+        color: { type: string }
+        description: { type: string, maxLength: 1000 }
+        images:
+          type: array
+          items: { type: string, format: binary }
+          description: Up to 10 images, 5 MB each (JPEG/PNG/WEBP/GIF)
+    Report:
+      type: object
+      properties:
+        _id: { type: string }
+        car: { type: string }
+        reportedBy: { type: string }
+        reason: { type: string }
+        status: { type: string, enum: [pending, resolved] }
+    Review:
+      type: object
+      properties:
+        _id: { type: string }
+        seller: { type: string }
+        reviewer: { type: string }
+        car: { type: string }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string }
+    Conversation:
+      type: object
+      properties:
+        _id: { type: string }
+        car: { type: string }
+        buyer: { type: string }
+        seller: { type: string }
+        participants: { type: array, items: { type: string } }
+        lastMessage:
+          type: object
+          properties:
+            body: { type: string }
+            sender: { type: string }
+            at: { type: string, format: date-time }
+        unread: { type: integer }
+    Message:
+      type: object
+      properties:
+        _id: { type: string }
+        conversation: { type: string }
+        sender: { type: string }
+        body: { type: string }
+        readBy: { type: array, items: { type: string } }
+        createdAt: { type: string, format: date-time }
+    Notification:
+      type: object
+      properties:
+        _id: { type: string }
+        type: { type: string }
+        title: { type: string }
+        body: { type: string }
+        link: { type: string }
+        read: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+security:
+  - bearerAuth: []
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Liveness / readiness probe (also served at /api/health)
+      security: []
+      responses:
+        "200": { description: API and database healthy }
+        "503": { description: Database unreachable }
+
+  /auth/signup:
+    post:
+      tags: [Auth]
+      summary: Register a new account (always role "user")
+      security: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [firstName, lastName, email, password]
+              properties:
+                firstName: { type: string }
+                lastName: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8, description: Must contain a letter and a number }
+                phone: { type: string }
+                imageUrl: { type: string, format: binary }
+      responses:
+        "201":
+          description: Created; refresh cookie set
+          content: { application/json: { schema: { $ref: "#/components/schemas/AuthPayload" } } }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /auth/signin:
+    post:
+      tags: [Auth]
+      summary: Sign in with email and password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, example: user@siarhub.com }
+                password: { type: string, example: User@12345 }
+      responses:
+        "200":
+          description: Signed in; refresh cookie set
+          content: { application/json: { schema: { $ref: "#/components/schemas/AuthPayload" } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: Account suspended }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate the refresh token and obtain a new access token
+      description: The presented refresh token is revoked. Re-using a revoked token revokes the whole token family.
+      security: [{ refreshCookie: [] }]
+      responses:
+        "200":
+          description: New access token; new refresh cookie set
+          content: { application/json: { schema: { $ref: "#/components/schemas/AuthPayload" } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke the current refresh token and clear the cookie
+      security: [{ refreshCookie: [] }]
+      responses:
+        "200": { description: Signed out }
+
+  /cars:
+    get:
+      tags: [Cars]
+      summary: Browse listings (server-side pagination, filtering, sorting)
+      description: |
+        Visitors and users only see `active` and `sold` listings; moderators/admins see every status.
+        Comparison filters use bracket syntax, e.g. `price[gte]=500000&price[lte]=900000&year[gte]=2018`.
+        Allowed operators: gt, gte, lt, lte, ne, in.
+      security: [{}, { bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/limit"
+        - { name: q, in: query, schema: { type: string }, description: Free text search on title/brand/model }
+        - { name: brand, in: query, schema: { type: string } }
+        - { name: model, in: query, schema: { type: string } }
+        - { name: city, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: condition, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: "price[gte]", in: query, schema: { type: number } }
+        - { name: "price[lte]", in: query, schema: { type: number } }
+        - { name: "year[gte]", in: query, schema: { type: integer } }
+        - { name: sort, in: query, schema: { type: string, example: "-price,year" }, description: "Fields: price, year, mileage, createdAt, views, inquiries" }
+      responses:
+        "200":
+          description: Paginated cars
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      cars: { type: array, items: { $ref: "#/components/schemas/Car" } }
+                      pagination: { $ref: "#/components/schemas/Pagination" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+    post:
+      tags: [Cars]
+      summary: Create a listing (users -> pending moderation; staff -> published)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/CarInput" }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Car" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /cars/mine:
+    get:
+      tags: [Cars]
+      summary: Listings owned by the current user (all statuses)
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /cars/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [Cars]
+      summary: Listing details (+ seller rating). Increments view counter.
+      security: [{}, { bearerAuth: [] }]
+      responses:
+        "200": { description: OK }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Cars]
+      summary: Edit a listing (owner or staff)
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/CarInput" }
+      responses:
+        "200": { description: Updated }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [Cars]
+      summary: Delete a listing and cascade its reports, reviews, chats and favourites
+      responses:
+        "200": { description: Deleted }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /cars/{id}/status:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    patch:
+      tags: [Cars]
+      summary: Moderation workflow (staff any status; owner active -> sold only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [pending, active, sold, rejected] }
+                reason: { type: string, description: Rejection reason shown to the seller }
+      responses:
+        "200": { description: Updated; owner notified in real time + e-mail }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+
+  /users/me:
+    get:
+      tags: [Users]
+      summary: Current user's profile
+      responses: { "200": { description: OK }, "401": { $ref: "#/components/responses/Unauthorized" } }
+    patch:
+      tags: [Users]
+      summary: Update profile (name, phone, avatar)
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                firstName: { type: string }
+                lastName: { type: string }
+                phone: { type: string }
+                imageUrl: { type: string, format: binary }
+      responses: { "200": { description: Updated }, "422": { $ref: "#/components/responses/Unprocessable" } }
+  /users/favorites:
+    get:
+      tags: [Users]
+      summary: Saved cars
+      responses: { "200": { description: OK } }
+    post:
+      tags: [Users]
+      summary: Save a car
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { carId: { type: string } } } } }
+      responses: { "200": { description: Saved }, "404": { $ref: "#/components/responses/NotFound" } }
+  /users/favorites/{carId}:
+    delete:
+      tags: [Users]
+      summary: Unsave a car
+      parameters: [{ name: carId, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: Removed } }
+  /users:
+    get:
+      tags: [Users]
+      summary: "Admin: list users (paginated, search, role filter)"
+      parameters:
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/limit"
+        - { name: q, in: query, schema: { type: string } }
+        - { name: role, in: query, schema: { type: string, enum: [user, moderator, admin] } }
+      responses: { "200": { description: OK }, "403": { $ref: "#/components/responses/Forbidden" } }
+  /users/{id}/role:
+    patch:
+      tags: [Users]
+      summary: "Admin: change a user's role (revokes their sessions)"
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { role: { type: string, enum: [user, moderator, admin] } } } } }
+      responses: { "200": { description: Updated }, "403": { $ref: "#/components/responses/Forbidden" } }
+  /users/{id}/active:
+    patch:
+      tags: [Users]
+      summary: "Admin: suspend or reactivate an account"
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { isActive: { type: boolean } } } } }
+      responses: { "200": { description: Updated } }
+  /users/{id}:
+    delete:
+      tags: [Users]
+      summary: "Admin: delete a user and their listings"
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses: { "200": { description: Deleted }, "403": { $ref: "#/components/responses/Forbidden" } }
+  /users/{sellerId}/reviews:
+    get:
+      tags: [Reviews]
+      summary: Public reviews and average rating for a seller
+      security: []
+      parameters: [{ name: sellerId, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: OK } }
+
+  /reports:
+    post:
+      tags: [Reports]
+      summary: Report a listing (once per user per listing)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [car, reason]
+              properties: { car: { type: string }, reason: { type: string, minLength: 10 } }
+      responses:
+        "201": { description: Created }
+        "409": { $ref: "#/components/responses/Conflict" }
+    get:
+      tags: [Reports]
+      summary: "Moderator/admin: moderation queue"
+      parameters:
+        - $ref: "#/components/parameters/page"
+        - { name: status, in: query, schema: { type: string, enum: [pending, resolved] } }
+      responses: { "200": { description: OK }, "403": { $ref: "#/components/responses/Forbidden" } }
+  /reports/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    patch:
+      tags: [Reports]
+      summary: "Moderator/admin: resolve a report (reporter notified)"
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { status: { type: string, enum: [pending, resolved] } } } } }
+      responses: { "200": { description: Updated } }
+    delete:
+      tags: [Reports]
+      summary: "Moderator/admin: dismiss a report"
+      responses: { "200": { description: Deleted } }
+
+  /reviews:
+    post:
+      tags: [Reviews]
+      summary: Review a seller you have contacted about a listing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [car, rating]
+              properties: { car: { type: string }, rating: { type: integer, minimum: 1, maximum: 5 }, comment: { type: string } }
+      responses:
+        "201": { description: Created }
+        "403": { description: You have not contacted this seller }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /reviews/{id}:
+    delete:
+      tags: [Reviews]
+      summary: Delete a review (author or staff)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses: { "200": { description: Deleted } }
+
+  /conversations:
+    get:
+      tags: [Conversations]
+      summary: My chats with unread counts
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Conversation" } } } } }
+    post:
+      tags: [Conversations]
+      summary: Start (or reopen) a chat with a listing's seller
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { carId: { type: string } } } } }
+      responses: { "200": { description: Existing conversation }, "201": { description: Created } }
+  /conversations/{id}/messages:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [Conversations]
+      summary: Paginated message history (marks messages as read)
+      responses: { "200": { description: OK }, "404": { $ref: "#/components/responses/NotFound" } }
+    post:
+      tags: [Conversations]
+      summary: Send a message (pushed live via Socket.IO `message:new`)
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { body: { type: string, maxLength: 2000 } } } } }
+      responses: { "201": { description: Sent, content: { application/json: { schema: { $ref: "#/components/schemas/Message" } } } } }
+
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: My notifications with unread count
+      parameters: [{ name: unread, in: query, schema: { type: boolean } }]
+      responses: { "200": { description: OK } }
+  /notifications/read-all:
+    patch:
+      tags: [Notifications]
+      summary: Mark all as read
+      responses: { "200": { description: OK } }
+  /notifications/{id}/read:
+    patch:
+      tags: [Notifications]
+      summary: Mark one as read
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses: { "200": { description: OK } }
+
+  /admin/stats:
+    get:
+      tags: [Admin]
+      summary: "Moderator/admin: aggregated KPIs and chart series"
+      responses: { "200": { description: OK }, "403": { $ref: "#/components/responses/Forbidden" } }
+  /admin/reports/platform:
+    post:
+      tags: [Admin]
+      summary: "Admin: queue the platform report e-mail (background job)"
+      responses: { "202": { description: Accepted - job queued } }
+  /admin/jobs:
+    get:
+      tags: [Admin]
+      summary: "Admin: background job queue status"
+      responses: { "200": { description: OK } }
+  /admin/audit-logs:
+    get:
+      tags: [Admin]
+      summary: "Admin: audit trail of privileged actions"
+      parameters: [{ $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/limit" }]
+      responses: { "200": { description: OK } }
