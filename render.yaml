@@ -1,0 +1,44 @@
+# Render Blueprint for the SiarHub API (https://render.com/docs/blueprint-spec)
+# Deploys are triggered by the GitHub Actions pipeline (deploy hook) after tests pass.
+services:
+  - type: web
+    name: siarhub-api
+    runtime: node
+    rootDir: backend
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --omit=dev && npm run migrate
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: false
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: MONGO_URI
+        sync: false # MongoDB Atlas connection string
+      - key: DB_NAME
+        value: siarhub
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_ACCESS_EXPIRES_IN
+        value: 15m
+      - key: REFRESH_TOKEN_TTL_DAYS
+        value: "7"
+      - key: COOKIE_SAMESITE
+        value: lax
+      - key: FRONTEND_ORIGIN
+        sync: false # e.g. https://siarhub.vercel.app
+      - key: CLOUDINARY_URL
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        value: SiarHub <no-reply@siarhub.app>
+      - key: CRON_TZ
+        value: Africa/Cairo

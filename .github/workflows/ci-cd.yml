@@ -1,0 +1,114 @@
+name: CI/CD
+
+# Tests run on every push and pull request.
+# A push to `main` that passes all checks deploys the backend (Render) and the
+# frontend (Vercel) through their deploy hooks, then smoke-tests the live URLs.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "22"
+
+jobs:
+  backend:
+    name: Backend - lint & API tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Cache in-memory MongoDB binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('backend/package-lock.json') }}
+      - run: npm ci
+      - name: Syntax check
+        run: node --check server.js && node --check app.js
+      - name: Run Jest + Supertest suite
+        run: npm run test:coverage
+      - name: Dependency audit (production deps)
+        run: npm audit --omit=dev --audit-level=critical
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-coverage
+          path: backend/coverage
+          retention-days: 7
+
+  frontend:
+    name: Frontend - unit tests & production build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Run Vitest suite
+        run: npm test
+      - name: Production build
+        run: npm run build
+      - name: Dependency audit (production deps)
+        run: npm audit --omit=dev --audit-level=critical
+
+  secrets-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fail if a .env file or private key is committed
+        run: |
+          if git ls-files | grep -E '(^|/)\.env$|\.pem$|id_rsa'; then
+            echo "::error::Secret file committed to the repository"; exit 1
+          fi
+          if git grep -nE 'mongodb\+srv://[^<"[:space:]]+:[^<@"[:space:]]+@' -- ':!*.md' ':!*.example'; then
+            echo "::error::Hard-coded MongoDB credentials found"; exit 1
+          fi
+
+  deploy:
+    name: Deploy to production
+    needs: [backend, frontend, secrets-scan]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.FRONTEND_URL }}
+    steps:
+      - name: Trigger Render deploy (API)
+        run: curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
+      - name: Trigger Vercel deploy (web)
+        run: curl -fsS -X POST "${{ secrets.VERCEL_DEPLOY_HOOK_URL }}"
+      - name: Wait for API health check
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS "${{ vars.API_URL }}/api/health"; then echo; echo "API healthy"; exit 0; fi
+            echo "Waiting for API ($i/30)..."; sleep 20
+          done
+          echo "::error::API did not become healthy"; exit 1
+      - name: Smoke test frontend
+        run: |
+          sleep 30
+          curl -fsS -o /dev/null -w "Frontend HTTP %{http_code}\n" "${{ vars.FRONTEND_URL }}"
+          curl -fsS "${{ vars.FRONTEND_URL }}/api/health"
