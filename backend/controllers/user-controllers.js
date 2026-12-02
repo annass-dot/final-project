@@ -1,254 +1,134 @@
 const User = require("../models/user-model");
 const Car = require("../models/car-model");
-const deleteUploadedFile = require("../utils/delete-uploaded-file");
+const Report = require("../models/report-model");
+const RefreshToken = require("../models/refresh-token-model");
+const AppError = require("../utils/app-error");
+const respond = require("../utils/respond");
+const { getPagination, paginationMeta, escapeRegex } = require("../utils/query-builder");
+const { uploadImage, deleteImage, deleteImages } = require("../services/storage");
+const audit = require("../services/audit");
+
+const loadMe = async (req) => {
+  const user = await User.findById(req.userId);
+  if (!user) throw new AppError("User not found", 404);
+  return user;
+};
 
 const addFavorite = async (req, res) => {
-  try {
-    const { carId } = req.body;
+  const { carId } = req.body;
+  const car = await Car.findOne({ _id: carId, status: { $in: ["active", "sold"] } });
+  if (!car) throw new AppError("Car not found", 404);
 
-    if (!carId) {
-      return res.status(400).json({
-        status: "fail",
-        message: "carId is required",
-        data: null,
-      });
-    }
+  // $addToSet is atomic and idempotent; only count the save when it was new
+  const result = await User.updateOne({ _id: req.userId }, { $addToSet: { favoriteCars: car._id } });
+  if (result.modifiedCount) await Car.updateOne({ _id: car._id }, { $inc: { inquiries: 1 } });
 
-    const car = await Car.findById(carId);
-
-    if (!car) {
-      return res.status(404).json({
-        status: "fail",
-        message: "Car not found",
-        data: null,
-      });
-    }
-
-    const user = await User.findById(req.userId);
-
-    if (!user) {
-      return res.status(404).json({
-        status: "fail",
-        message: "User not found",
-        data: null,
-      });
-    }
-
-    const alreadyFavorite = user.favoriteCars.some(
-      (id) => id.toString() === carId.toString()
-    );
-
-    if (!alreadyFavorite) {
-      user.favoriteCars.push(carId);
-      await user.save();
-
-      car.inquiries += 1;
-      await car.save();
-    }
-
-    res.status(200).json({
-      status: "success",
-      message: "Car added to favorites",
-      data: user.favoriteCars,
-    });
-  } catch (error) {
-    res.status(400).json({
-      status: "fail",
-      message: error.message,
-      data: null,
-    });
-  }
+  const user = await User.findById(req.userId).select("favoriteCars").lean();
+  respond(res, 200, "Car added to favorites", user.favoriteCars);
 };
 
 const getFavorites = async (req, res) => {
-  try {
-    const user = await User.findById(req.userId).populate("favoriteCars");
-
-    if (!user) {
-      return res.status(404).json({
-        status: "fail",
-        message: "User not found",
-        data: null,
-      });
-    }
-
-    res.status(200).json({
-      status: "success",
-      message: "Favorite cars retrieved successfully",
-      data: user.favoriteCars,
-    });
-  } catch (error) {
-    res.status(400).json({
-      status: "fail",
-      message: error.message,
-      data: null,
-    });
-  }
+  const user = await User.findById(req.userId).populate("favoriteCars").lean();
+  if (!user) throw new AppError("User not found", 404);
+  respond(res, 200, "Favorite cars retrieved successfully", user.favoriteCars);
 };
 
 const removeFavorite = async (req, res) => {
-  try {
-    const { carId } = req.params;
-
-    const user = await User.findById(req.userId);
-
-    if (!user) {
-      return res.status(404).json({
-        status: "fail",
-        message: "User not found",
-        data: null,
-      });
-    }
-
-    const wasFavorite = user.favoriteCars.some(
-      (id) => id.toString() === carId.toString()
-    );
-
-    if (wasFavorite) {
-      user.favoriteCars = user.favoriteCars.filter(
-        (id) => id.toString() !== carId.toString()
-      );
-      await user.save();
-
-      const car = await Car.findById(carId);
-      if (car) {
-        car.inquiries = Math.max(0, car.inquiries - 1);
-        await car.save();
-      }
-    }
-
-    res.status(200).json({
-      status: "success",
-      message: "Car removed from favorites",
-      data: user.favoriteCars,
-    });
-  } catch (error) {
-    res.status(400).json({
-      status: "fail",
-      message: error.message,
-      data: null,
-    });
+  const { carId } = req.params;
+  const result = await User.updateOne({ _id: req.userId }, { $pull: { favoriteCars: carId } });
+  if (result.modifiedCount) {
+    await Car.updateOne({ _id: carId, inquiries: { $gt: 0 } }, { $inc: { inquiries: -1 } });
   }
+  const user = await User.findById(req.userId).select("favoriteCars").lean();
+  respond(res, 200, "Car removed from favorites", user.favoriteCars);
 };
 
 const getMe = async (req, res) => {
-  try {
-    const user = await User.findById(req.userId);
-
-    if (!user) {
-      return res.status(404).json({
-        status: "fail",
-        message: "User not found",
-        data: null,
-      });
-    }
-
-    res.status(200).json({
-      status: "success",
-      message: "Profile retrieved successfully",
-      data: user,
-    });
-  } catch (error) {
-    res.status(400).json({
-      status: "fail",
-      message: error.message,
-      data: null,
-    });
-  }
+  respond(res, 200, "Profile retrieved successfully", await loadMe(req));
 };
 
 const updateMe = async (req, res) => {
-  try {
-    const user = await User.findById(req.userId);
+  const user = await loadMe(req);
+  const { firstName, lastName, phone } = req.body;
+  if (firstName !== undefined) user.firstName = firstName;
+  if (lastName !== undefined) user.lastName = lastName;
+  if (phone !== undefined) user.phone = phone || undefined;
+  await user.validate();
 
-    if (!user) {
-      if (req.file) deleteUploadedFile("users", req.file.filename);
-      return res.status(404).json({
-        status: "fail",
-        message: "User not found",
-        data: null,
-      });
-    }
-
-    const { firstName, lastName, phone } = req.body;
-    if (firstName !== undefined) user.firstName = firstName;
-    if (lastName !== undefined) user.lastName = lastName;
-    if (phone !== undefined) user.phone = phone;
-
-    if (req.file) {
-      if (user.imageUrl && user.imageUrl !== "default-user.webp") {
-        deleteUploadedFile("users", user.imageUrl);
-      }
-      user.imageUrl = req.file.filename;
-    }
-
+  if (req.file) {
+    const old = user.imageUrl;
+    user.imageUrl = await uploadImage(req.file, "users");
     await user.save();
-
-    res.status(200).json({
-      status: "success",
-      message: "Profile updated successfully",
-      data: user,
-    });
-  } catch (error) {
-    if (req.file) deleteUploadedFile("users", req.file.filename);
-    res.status(400).json({
-      status: "fail",
-      message: error.message,
-      data: null,
-    });
+    await deleteImage(old, "users");
+  } else {
+    await user.save();
   }
+
+  respond(res, 200, "Profile updated successfully", user);
 };
 
+/** Admin: server-side paginated, searchable, filterable user list. */
 const getAllUsers = async (req, res) => {
-  try {
-    const users = await User.find().sort("-createdAt");
-
-    res.status(200).json({
-      status: "success",
-      message: "Users retrieved successfully",
-      data: users,
-    });
-  } catch (error) {
-    res.status(400).json({
-      status: "fail",
-      message: error.message,
-      data: null,
-    });
+  const filter = {};
+  if (["user", "moderator", "admin"].includes(req.query.role)) filter.role = req.query.role;
+  if (req.query.isActive === "true" || req.query.isActive === "false") filter.isActive = req.query.isActive === "true";
+  if (req.query.q) {
+    const rx = { $regex: escapeRegex(String(req.query.q).slice(0, 100)), $options: "i" };
+    filter.$or = [{ firstName: rx }, { lastName: rx }, { email: rx }];
   }
+
+  const { page, limit, skip } = getPagination(req.query, 20, 100);
+  const [users, total] = await Promise.all([
+    User.find(filter).sort("-createdAt").skip(skip).limit(limit).lean(),
+    User.countDocuments(filter),
+  ]);
+  users.forEach((u) => delete u.password);
+
+  respond(res, 200, "Users retrieved successfully", { users, pagination: paginationMeta(total, page, limit) });
+};
+
+/** Admin: promote/demote a user. Changing a role revokes their sessions. */
+const updateUserRole = async (req, res) => {
+  if (req.params.id === req.userId) throw new AppError("You cannot change your own role", 400);
+  const user = await User.findById(req.params.id);
+  if (!user) throw new AppError("User not found", 404);
+
+  const from = user.role;
+  user.role = req.body.role;
+  await user.save();
+  await RefreshToken.updateMany({ user: user._id, revokedAt: null }, { revokedAt: new Date() });
+  await audit(req, "user.role", "User", user._id, { from, to: user.role });
+
+  respond(res, 200, "Role updated", user);
+};
+
+/** Admin: suspend / reactivate an account. */
+const setUserActive = async (req, res) => {
+  if (req.params.id === req.userId) throw new AppError("You cannot suspend your own account", 400);
+  const user = await User.findByIdAndUpdate(req.params.id, { isActive: req.body.isActive }, { new: true });
+  if (!user) throw new AppError("User not found", 404);
+  if (!user.isActive) await RefreshToken.updateMany({ user: user._id, revokedAt: null }, { revokedAt: new Date() });
+  await audit(req, user.isActive ? "user.activate" : "user.suspend", "User", user._id);
+  respond(res, 200, user.isActive ? "User reactivated" : "User suspended", user);
 };
 
 const deleteUser = async (req, res) => {
-  try {
-    if (req.params.id === req.userId) {
-      return res.status(400).json({
-        status: "fail",
-        message: "You cannot delete your own account",
-        data: null,
-      });
-    }
+  if (req.params.id === req.userId) throw new AppError("You cannot delete your own account", 400);
 
-    const user = await User.findByIdAndDelete(req.params.id);
+  const user = await User.findById(req.params.id);
+  if (!user) throw new AppError("User not found", 404);
 
-    if (!user) {
-      return res.status(404).json({
-        status: "fail",
-        message: "User not found",
-        data: null,
-      });
-    }
+  const cars = await Car.find({ owner: user._id }).select("images").lean();
+  await Promise.all([
+    Car.deleteMany({ owner: user._id }),
+    Report.deleteMany({ $or: [{ reportedBy: user._id }, { car: { $in: cars.map((c) => c._id) } }] }),
+    RefreshToken.deleteMany({ user: user._id }),
+    User.deleteOne({ _id: user._id }),
+  ]);
+  await Promise.all([deleteImages(cars.flatMap((c) => c.images), "cars"), deleteImage(user.imageUrl, "users")]);
+  await audit(req, "user.delete", "User", user._id, { email: user.email });
 
-    res.status(200).json({
-      status: "success",
-      message: "User deleted successfully",
-      data: null,
-    });
-  } catch (error) {
-    res.status(400).json({
-      status: "fail",
-      message: error.message,
-      data: null,
-    });
-  }
+  respond(res, 200, "User deleted successfully");
 };
 
 module.exports = {
@@ -258,5 +138,7 @@ module.exports = {
   getMe,
   updateMe,
   getAllUsers,
+  updateUserRole,
+  setUserActive,
   deleteUser,
 };

@@ -1,11 +1,15 @@
 const mongoose = require("mongoose");
 
-const dbConnect = async () => {
-  try {
-    await mongoose.connect(process.env.MONGO_URI, {
-      dbName: process.env.DB_NAME
-    });
+mongoose.set("strictQuery", true);
 
+const dbConnect = async (uri = process.env.MONGO_URI) => {
+  try {
+    await mongoose.connect(uri, {
+      dbName: process.env.DB_NAME,
+      serverSelectionTimeoutMS: 10000,
+      // indexes are created by migrations in production, automatically in dev/test
+      autoIndex: process.env.NODE_ENV !== "production",
+    });
     console.log("MongoDB connected successfully");
   } catch (error) {
     console.error("MongoDB connection error:", error.message);

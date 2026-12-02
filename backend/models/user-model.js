@@ -1,6 +1,8 @@
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 
+const ROLES = ["user", "moderator", "admin"];
+
 const userSchema = new mongoose.Schema(
   {
     firstName: {
@@ -23,7 +25,7 @@ const userSchema = new mongoose.Schema(
       unique: true,
       lowercase: true,
       trim: true,
-      match: [/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/, "Please enter a valid email"],
+      match: [/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, "Please enter a valid email"],
     },
     password: {
       type: String,
@@ -33,8 +35,13 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ["user", "admin"],
+      enum: { values: ROLES, message: "Role must be one of: user, moderator, admin" },
       default: "user",
+      index: true,
+    },
+    isActive: {
+      type: Boolean,
+      default: true,
     },
     phone: {
       type: String,
@@ -44,28 +51,34 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: "default-user.webp",
     },
-    favoriteCars: [
-      {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "Car",
-        default: [],
-      },
-    ],
+    // many-to-many: a user saves many cars, a car is saved by many users
+    favoriteCars: [{ type: mongoose.Schema.Types.ObjectId, ref: "Car" }],
+    lastLoginAt: Date,
   },
   { timestamps: true }
 );
 
-userSchema.pre("save", async function (next) {
-  if (!this.isModified("password")) return next();
-  const salt = await bcrypt.genSalt(10);
-  this.password = await bcrypt.hash(this.password, salt);
-  next();
+userSchema.index({ createdAt: -1 });
+
+userSchema.pre("save", async function () {
+  if (!this.isModified("password")) return;
+  // bcrypt generates a per-password random salt and embeds it in the hash
+  this.password = await bcrypt.hash(this.password, 12);
 });
 
-userSchema.methods.comparePassword = async function (candidatePassword) {
+userSchema.methods.comparePassword = function (candidatePassword) {
   return bcrypt.compare(candidatePassword, this.password);
 };
+
+userSchema.set("toJSON", {
+  transform: (doc, ret) => {
+    delete ret.password;
+    delete ret.__v;
+    return ret;
+  },
+});
 
 const User = mongoose.model("User", userSchema);
 
 module.exports = User;
+module.exports.ROLES = ROLES;

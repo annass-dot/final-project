@@ -15,12 +15,17 @@ const CITIES = [
   "Other",
 ];
 
+const CATEGORIES = ["sedan", "suv", "truck", "coupe", "convertible", "hatchback", "motorcycle"];
+const CONDITIONS = ["new", "used", "certified-pre-owned"];
+const FUEL_TYPES = ["petrol", "diesel", "electric", "hybrid"];
+const TRANSMISSIONS = ["automatic", "manual"];
+const STATUSES = ["pending", "active", "sold", "rejected"];
+
 const carSchema = new mongoose.Schema(
   {
     title: {
       type: String,
       required: [true, "Title is required"],
-      unique: true,
       trim: true,
       minlength: [3, "Title must be at least 3 characters"],
       maxlength: [100, "Title must be at most 100 characters"],
@@ -30,44 +35,19 @@ const carSchema = new mongoose.Schema(
       ref: "User",
       required: [true, "Owner is required"],
     },
-    brand: {
-      type: String,
-      required: [true, "Brand is required"],
-      trim: true,
-    },
-    model: {
-      type: String,
-      required: [true, "Model is required"],
-      trim: true,
-    },
+    brand: { type: String, required: [true, "Brand is required"], trim: true, maxlength: 40 },
+    model: { type: String, required: [true, "Model is required"], trim: true, maxlength: 40 },
     year: {
       type: Number,
       required: [true, "Year is required"],
       min: [1980, "Year must be 1980 or later"],
       max: [currentYear + 1, `Year must be ${currentYear + 1} or earlier`],
     },
-    category: {
-      type: String,
-      enum: ["sedan", "suv", "truck", "coupe", "convertible", "hatchback", "motorcycle"],
-      default: "sedan",
-    },
-    condition: {
-      type: String,
-      required: [true, "Condition is required"],
-      enum: ["new", "used", "certified-pre-owned"],
-    },
-    fuelType: {
-      type: String,
-      enum: ["petrol", "diesel", "electric", "hybrid"],
-    },
-    transmission: {
-      type: String,
-      enum: ["automatic", "manual"],
-    },
-    mileage: {
-      type: Number,
-      min: [0, "Mileage cannot be negative"],
-    },
+    category: { type: String, enum: CATEGORIES, default: "sedan" },
+    condition: { type: String, required: [true, "Condition is required"], enum: CONDITIONS },
+    fuelType: { type: String, enum: FUEL_TYPES },
+    transmission: { type: String, enum: TRANSMISSIONS },
+    mileage: { type: Number, min: [0, "Mileage cannot be negative"] },
     description: {
       type: String,
       trim: true,
@@ -78,45 +58,32 @@ const carSchema = new mongoose.Schema(
       required: [true, "Price is required"],
       min: [0, "Price cannot be negative"],
     },
-    color: {
-      type: String,
-      trim: true,
-    },
-    city: {
-      type: String,
-      required: [true, "City is required"],
-      enum: CITIES,
-    },
-    status: {
-      type: String,
-      enum: ["pending", "active", "sold", "rejected"],
-      default: "pending",
-    },
-    rating: {
-      type: Number,
-      default: 0,
-      min: 0,
-      max: 5,
-    },
-    views: {
-      type: Number,
-      default: 0,
-      min: 0,
-    },
-    inquiries: {
-      type: Number,
-      default: 0,
-      min: 0,
-    },
-    images: {
-      type: [String],
-      default: [],
-    },
+    color: { type: String, trim: true, maxlength: 30 },
+    city: { type: String, required: [true, "City is required"], enum: CITIES },
+    status: { type: String, enum: STATUSES, default: "pending" },
+    // moderation trail (one-to-many: a moderator moderates many cars)
+    moderatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    moderatedAt: Date,
+    rejectionReason: { type: String, trim: true, maxlength: 300 },
+    soldAt: Date,
+    rating: { type: Number, default: 0, min: 0, max: 5 },
+    views: { type: Number, default: 0, min: 0 },
+    inquiries: { type: Number, default: 0, min: 0 },
+    // Cloudinary secure URLs (or legacy local filenames)
+    images: { type: [String], default: [] },
   },
   { timestamps: true }
 );
 
+// Strategic indexes for the most frequent queries (browse, filter, dashboards)
+carSchema.index({ status: 1, createdAt: -1 });
+carSchema.index({ owner: 1, createdAt: -1 });
+carSchema.index({ brand: 1, model: 1 });
+carSchema.index({ city: 1, status: 1 });
+carSchema.index({ price: 1 });
+carSchema.index({ title: "text", brand: "text", model: "text", description: "text" });
+
 const Car = mongoose.model("Car", carSchema);
 
 module.exports = Car;
-module.exports.CITIES = CITIES;
+Object.assign(module.exports, { CITIES, CATEGORIES, CONDITIONS, FUEL_TYPES, TRANSMISSIONS, STATUSES });

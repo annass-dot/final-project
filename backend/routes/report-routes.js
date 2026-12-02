@@ -1,20 +1,17 @@
 const express = require("express");
-const {
-  createReport,
-  getAllReports,
-  updateReportStatus,
-  deleteReport,
-} = require("../controllers/report-controllers");
-const authenticateMiddleware = require("../middleware/authenticate-middleware");
-const authorizeMiddleware = require("../middleware/authorize-middleware");
+const c = require("../controllers/report-controllers");
+const authenticate = require("../middleware/authenticate-middleware");
+const authorize = require("../middleware/authorize-middleware");
+const { STAFF } = require("../middleware/authorize-middleware");
+const v = require("../middleware/validators");
 
 const router = express.Router();
 
-router.use(authenticateMiddleware);
+router.use(authenticate);
 
-router.post("/", createReport);
-router.get("/", authorizeMiddleware("admin"), getAllReports);
-router.patch("/:id", authorizeMiddleware("admin"), updateReportStatus);
-router.delete("/:id", authorizeMiddleware("admin"), deleteReport);
+router.post("/", v.report, c.createReport);
+router.get("/", authorize(...STAFF), v.listQuery, c.getAllReports);
+router.patch("/:id", authorize(...STAFF), v.reportStatus, c.updateReportStatus);
+router.delete("/:id", authorize(...STAFF), v.idParam, c.deleteReport);
 
 module.exports = router;

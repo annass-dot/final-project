@@ -1,136 +1,74 @@
 const Report = require("../models/report-model");
 const Car = require("../models/car-model");
+const AppError = require("../utils/app-error");
+const respond = require("../utils/respond");
+const { getPagination, paginationMeta } = require("../utils/query-builder");
+const notify = require("../services/notify");
+const audit = require("../services/audit");
 
 const createReport = async (req, res) => {
-  try {
-    const { car, reason } = req.body;
+  const { car, reason } = req.body;
 
-    if (!car || !reason) {
-      return res.status(400).json({
-        status: "fail",
-        message: "car and reason are required",
-        data: null,
-      });
-    }
-
-    const carExists = await Car.findById(car);
-
-    if (!carExists) {
-      return res.status(404).json({
-        status: "fail",
-        message: "Car not found",
-        data: null,
-      });
-    }
-
-    const report = await Report.create({
-      car,
-      reason,
-      reportedBy: req.userId,
-    });
-
-    res.status(201).json({
-      status: "success",
-      message: "Report submitted successfully",
-      data: report,
-    });
-  } catch (error) {
-    res.status(400).json({
-      status: "fail",
-      message: error.message,
-      data: null,
-    });
+  const target = await Car.findById(car).select("owner");
+  if (!target) throw new AppError("Car not found", 404);
+  if (target.owner.toString() === req.userId) throw new AppError("You cannot report your own listing", 400);
+  if (await Report.exists({ car, reportedBy: req.userId })) {
+    throw new AppError("You have already reported this listing", 409);
   }
+
+  const report = await Report.create({ car, reason, reportedBy: req.userId });
+  respond(res, 201, "Report submitted successfully", report);
 };
 
+/** Moderator/admin: paginated moderation queue. */
 const getAllReports = async (req, res) => {
-  try {
-    const filter = {};
-    if (req.query.status) filter.status = req.query.status;
+  const filter = {};
+  if (["pending", "resolved"].includes(req.query.status)) filter.status = req.query.status;
 
-    const reports = await Report.find(filter)
+  const { page, limit, skip } = getPagination(req.query, 20, 100);
+  const [reports, total] = await Promise.all([
+    Report.find(filter)
       .sort("-createdAt")
-      .populate("car", "title brand model")
-      .populate("reportedBy", "firstName lastName email");
+      .skip(skip)
+      .limit(limit)
+      .populate("car", "title brand model status")
+      .populate("reportedBy", "firstName lastName email")
+      .populate("resolvedBy", "firstName lastName")
+      .lean(),
+    Report.countDocuments(filter),
+  ]);
 
-    res.status(200).json({
-      status: "success",
-      message: "Reports retrieved successfully",
-      data: reports,
-    });
-  } catch (error) {
-    res.status(400).json({
-      status: "fail",
-      message: error.message,
-      data: null,
-    });
-  }
+  respond(res, 200, "Reports retrieved successfully", { reports, pagination: paginationMeta(total, page, limit) });
 };
 
 const updateReportStatus = async (req, res) => {
-  try {
-    const { status } = req.body;
+  const { status } = req.body;
+  const report = await Report.findById(req.params.id);
+  if (!report) throw new AppError("Report not found", 404);
 
-    if (!["pending", "resolved"].includes(status)) {
-      return res.status(400).json({
-        status: "fail",
-        message: "A valid status is required",
-        data: null,
-      });
-    }
+  report.status = status;
+  report.resolvedBy = status === "resolved" ? req.userId : undefined;
+  report.resolvedAt = status === "resolved" ? new Date() : undefined;
+  await report.save();
 
-    const report = await Report.findByIdAndUpdate(
-      req.params.id,
-      { status },
-      { new: true }
-    );
-
-    if (!report) {
-      return res.status(404).json({
-        status: "fail",
-        message: "Report not found",
-        data: null,
-      });
-    }
-
-    res.status(200).json({
-      status: "success",
-      message: "Report updated successfully",
-      data: report,
-    });
-  } catch (error) {
-    res.status(400).json({
-      status: "fail",
-      message: error.message,
-      data: null,
+  await audit(req, `report.${status}`, "Report", report._id);
+  if (status === "resolved") {
+    await notify(report.reportedBy, {
+      type: "report-resolved",
+      title: "Your report was reviewed",
+      body: "Thank you. Our moderation team has reviewed the listing you reported.",
+      link: `/cars/${report.car}`,
     });
   }
+
+  respond(res, 200, "Report updated successfully", report);
 };
 
 const deleteReport = async (req, res) => {
-  try {
-    const report = await Report.findByIdAndDelete(req.params.id);
-
-    if (!report) {
-      return res.status(404).json({
-        status: "fail",
-        message: "Report not found",
-        data: null,
-      });
-    }
-
-    res.status(200).json({
-      status: "success",
-      message: "Report dismissed successfully",
-      data: null,
-    });
-  } catch (error) {
-    res.status(400).json({
-      status: "fail",
-      message: error.message,
-      data: null,
-    });
-  }
+  const report = await Report.findByIdAndDelete(req.params.id);
+  if (!report) throw new AppError("Report not found", 404);
+  await audit(req, "report.delete", "Report", report._id);
+  respond(res, 200, "Report dismissed successfully");
 };
 
 module.exports = { createReport, getAllReports, updateReportStatus, deleteReport };
