@@ -1,3 +1,13 @@
 :host {
   display: block;
 }
+
+.filters .grow {
+  flex: 1 1 240px;
+}
+
+.inline-select {
+  width: auto;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.85rem;
+}

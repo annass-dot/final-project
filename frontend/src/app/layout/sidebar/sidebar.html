@@ -1,23 +1,34 @@
 <aside class="sidebar">
-  <a class="sidebar-brand" routerLink="/">🚗 {{ brand }}</a>
+  <div class="sidebar-top">
+    <a class="sidebar-brand" routerLink="/" aria-label="SiarHub home">
+      <span aria-hidden="true">🚗</span><span class="label"> {{ brand() }}</span>
+    </a>
+    <app-notification-bell variant="dark" />
+  </div>
 
-  <nav class="sidebar-nav">
-    @for (link of links; track link.path + link.label) {
+  <nav class="sidebar-nav" aria-label="Dashboard">
+    @for (link of links(); track link.path + link.label) {
       <a
         [routerLink]="link.path"
         routerLinkActive="active"
         [routerLinkActiveOptions]="{ exact: !!link.exact }"
+        [attr.aria-label]="link.label"
+        [title]="link.label"
       >
-        <span class="icon">{{ link.icon }}</span>
-        {{ link.label }}
+        <span class="icon" aria-hidden="true">{{ link.icon }}</span>
+        <span class="label">{{ link.label }}</span>
       </a>
     }
   </nav>
 
   <div class="sidebar-footer">
-    <a href="javascript:void(0)" (click)="logout()">
-      <span class="icon">🚪</span>
-      Logout
+    <a routerLink="/" aria-label="Back to site" title="Back to site">
+      <span class="icon" aria-hidden="true">🏠</span>
+      <span class="label">Back to site</span>
     </a>
+    <button type="button" (click)="logout()" aria-label="Logout" title="Logout">
+      <span class="icon" aria-hidden="true">🚪</span>
+      <span class="label">Logout</span>
+    </button>
   </div>
 </aside>

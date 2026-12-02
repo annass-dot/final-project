@@ -1,54 +1,55 @@
 <h1 class="page-heading">Reports</h1>
 
 <div class="flex-gap mb-2">
-  <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); load()">
-    <option value="all">All</option>
+  <label for="r-status" class="sr-only">Report status</label>
+  <select id="r-status" class="auto-width" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); load(1)">
     <option value="pending">Pending</option>
     <option value="resolved">Resolved</option>
+    <option value="all">All</option>
   </select>
 </div>
 
 @if (loading()) {
-  <p class="text-muted">Loading…</p>
+  <p class="text-muted" aria-live="polite">Loading…</p>
 } @else if (reports().length === 0) {
-  <div class="empty-state">No reports found.</div>
+  <div class="empty-state">No reports found. 🎉</div>
 } @else {
   <div class="table-wrap">
     <table class="data-table">
+      <caption class="sr-only">Reported listings</caption>
       <thead>
         <tr>
-          <th>Car</th>
-          <th>Reported by</th>
-          <th>Reason</th>
-          <th>Status</th>
-          <th>Actions</th>
+          <th scope="col">Car</th>
+          <th scope="col">Reported by</th>
+          <th scope="col">Reason</th>
+          <th scope="col">Date</th>
+          <th scope="col">Status</th>
+          <th scope="col">Actions</th>
         </tr>
       </thead>
       <tbody>
         @for (report of reports(); track report._id) {
           <tr>
-            <td>{{ carLabel(report) }}</td>
+            <td>
+              @if (car(report); as c) {
+                <a [routerLink]="['/cars', c._id]" class="car-link">{{ c.brand }} {{ c.model }}</a>
+                <app-status-badge [status]="c.status" />
+              } @else {
+                <span class="text-muted">Deleted listing</span>
+              }
+            </td>
             <td>{{ reporterLabel(report) }}</td>
             <td class="reason-cell">{{ report.reason }}</td>
+            <td>{{ report.createdAt | date: 'MMM d' }}</td>
             <td><app-status-badge [status]="report.status" /></td>
             <td>
               <div class="flex-gap">
                 @if (report.status === 'pending') {
-                  <button
-                    type="button"
-                    class="btn btn-primary btn-sm"
-                    [disabled]="actingId() === report._id"
-                    (click)="resolve(report)"
-                  >
+                  <button type="button" class="btn btn-primary btn-sm" [disabled]="actingId() === report._id" (click)="resolve(report)">
                     Resolve
                   </button>
                 }
-                <button
-                  type="button"
-                  class="btn btn-danger btn-sm"
-                  [disabled]="actingId() === report._id"
-                  (click)="dismiss(report)"
-                >
+                <button type="button" class="btn btn-danger btn-sm" [disabled]="actingId() === report._id" (click)="dismiss(report)">
                   Dismiss
                 </button>
               </div>
@@ -58,4 +59,5 @@
       </tbody>
     </table>
   </div>
+  <app-pagination [pagination]="pagination()" (pageChange)="load($event)" />
 }

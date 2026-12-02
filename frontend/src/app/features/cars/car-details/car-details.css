@@ -356,3 +356,60 @@
     bottom: 5.5rem;
   }
 }
+
+.section-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.seller-rating {
+  margin-top: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.review {
+  padding: 0.85rem 1rem;
+  margin-bottom: 0.6rem;
+}
+
+.review-form {
+  padding: 1rem;
+}
+
+.review-form fieldset {
+  border: none;
+  padding: 0;
+  margin: 0 0 0.75rem;
+}
+
+.review-form legend {
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin-bottom: 0.35rem;
+}
+
+.star-picker {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.star {
+  font-size: 1.6rem;
+  color: #c9c9c9;
+  cursor: pointer;
+  margin: 0;
+}
+
+.star.on {
+  color: #b26a00;
+}
+
+.star:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.small {
+  font-size: 0.8rem;
+}

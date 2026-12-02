@@ -1,24 +1,39 @@
 <header class="site-header">
   <div class="container header-inner">
-    <a routerLink="/" class="brand">🚗 SiarHub</a>
+    <a routerLink="/" class="brand" aria-label="SiarHub home">🚗 SiarHub</a>
 
-    <nav class="nav">
+    <div class="header-actions">
+      @if (isLoggedIn()) {
+        <app-notification-bell />
+      }
+      <button
+        type="button"
+        class="menu-toggle"
+        (click)="menuOpen.set(!menuOpen())"
+        [attr.aria-expanded]="menuOpen()"
+        aria-controls="main-nav"
+        aria-label="Toggle navigation menu"
+      >
+        <span aria-hidden="true">{{ menuOpen() ? '✕' : '☰' }}</span>
+      </button>
+    </div>
+
+    <nav id="main-nav" class="nav" [class.open]="menuOpen()" aria-label="Main">
+      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
+      <a routerLink="/cars" routerLinkActive="active">Browse Cars</a>
       @if (!isLoggedIn()) {
-        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
-        <a routerLink="/cars" routerLinkActive="active">Browse Cars</a>
         <a routerLink="/register" routerLinkActive="active">Sell Your Car</a>
         <a routerLink="/login" routerLinkActive="active" class="nav-highlight">Login</a>
-      } @else if (isAdmin()) {
-        <a [routerLink]="dashboardLink()" routerLinkActive="active">Dashboard</a>
-        <a [routerLink]="dashboardLink()" routerLinkActive="active">My Listings</a>
-        <a href="javascript:void(0)" (click)="logout()">Logout</a>
       } @else {
-        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
-        <a routerLink="/cars" routerLinkActive="active">Browse Cars</a>
-        <a routerLink="/saved" routerLinkActive="active">Saved Cars</a>
-        <a [routerLink]="dashboardLink()" routerLinkActive="active">Dashboard</a>
-        <a routerLink="/profile" routerLinkActive="active">Profile</a>
-        <a href="javascript:void(0)" (click)="logout()">Logout</a>
+        <a routerLink="/sell" routerLinkActive="active">Sell</a>
+        @if (!isStaff()) {
+          <a routerLink="/saved" routerLinkActive="active">Saved</a>
+        }
+        <a routerLink="/dashboard/messages" routerLinkActive="active">Messages</a>
+        <a [routerLink]="dashboardLink()" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+          {{ isStaff() ? 'Admin' : 'Dashboard' }}
+        </a>
+        <button type="button" class="nav-button" (click)="logout()">Logout</button>
       }
     </nav>
   </div>

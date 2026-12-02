@@ -1,19 +1,37 @@
 <h1 class="page-heading">Users</h1>
 
-@if (loading()) {
-  <p class="text-muted">Loading…</p>
-} @else if (users().length === 0) {
+<form class="flex-gap mb-2 filters" [formGroup]="filters" role="search" aria-label="Filter users">
+  <div class="grow">
+    <label for="u-q" class="sr-only">Search users</label>
+    <input id="u-q" type="text" formControlName="q" placeholder="Search name or email…" />
+  </div>
+  <div>
+    <label for="u-role" class="sr-only">Role</label>
+    <select id="u-role" formControlName="role">
+      <option value="">All roles</option>
+      @for (r of roles; track r) {
+        <option [value]="r">{{ r }}</option>
+      }
+    </select>
+  </div>
+</form>
+
+<p class="text-muted mb-1" aria-live="polite">{{ loading() ? 'Loading…' : pagination().total + ' user(s)' }}</p>
+
+@if (!loading() && users().length === 0) {
   <div class="empty-state">No users found.</div>
 } @else {
   <div class="table-wrap">
     <table class="data-table">
+      <caption class="sr-only">Users</caption>
       <thead>
         <tr>
-          <th>Name</th>
-          <th>Email</th>
-          <th>Phone</th>
-          <th>Role</th>
-          <th>Actions</th>
+          <th scope="col">Name</th>
+          <th scope="col">Email</th>
+          <th scope="col">Joined</th>
+          <th scope="col">Role</th>
+          <th scope="col">Status</th>
+          <th scope="col">Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -21,18 +39,39 @@
           <tr>
             <td>{{ user.firstName }} {{ user.lastName }}</td>
             <td>{{ user.email }}</td>
-            <td>{{ user.phone || '—' }}</td>
-            <td><span class="badge badge-neutral">{{ user.role }}</span></td>
+            <td>{{ user.createdAt | date: 'mediumDate' }}</td>
             <td>
               @if (user._id !== currentUserId) {
-                <button
-                  type="button"
-                  class="btn btn-danger btn-sm"
+                <select
+                  class="inline-select"
+                  [value]="user.role"
                   [disabled]="actingId() === user._id"
-                  (click)="deleteUser(user)"
+                  (change)="changeRole(user, $any($event.target).value)"
+                  [attr.aria-label]="'Role for ' + user.firstName + ' ' + user.lastName"
                 >
-                  Delete
-                </button>
+                  @for (r of roles; track r) {
+                    <option [value]="r" [selected]="r === user.role">{{ r }}</option>
+                  }
+                </select>
+              } @else {
+                <span class="badge badge-neutral">{{ user.role }}</span>
+              }
+            </td>
+            <td>
+              <span class="badge" [class.badge-success]="user.isActive !== false" [class.badge-danger]="user.isActive === false">
+                {{ user.isActive === false ? 'Suspended' : 'Active' }}
+              </span>
+            </td>
+            <td>
+              @if (user._id !== currentUserId) {
+                <div class="flex-gap">
+                  <button type="button" class="btn btn-secondary btn-sm" [disabled]="actingId() === user._id" (click)="toggleActive(user)">
+                    {{ user.isActive === false ? 'Reactivate' : 'Suspend' }}
+                  </button>
+                  <button type="button" class="btn btn-danger btn-sm" [disabled]="actingId() === user._id" (click)="deleteUser(user)">
+                    Delete
+                  </button>
+                </div>
               } @else {
                 <span class="text-muted">You</span>
               }
@@ -42,4 +81,5 @@
       </tbody>
     </table>
   </div>
+  <app-pagination [pagination]="pagination()" (pageChange)="load($event)" />
 }

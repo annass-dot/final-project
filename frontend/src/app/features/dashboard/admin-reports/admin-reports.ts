@@ -1,36 +1,38 @@
 import { Component, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ReportService } from '../../../core/services/report.service';
-import { Report } from '../../../core/models/report.model';
+import { ToastService } from '../../../core/services/toast.service';
+import { Report, ReportStatus } from '../../../core/models/report.model';
 import { Car } from '../../../core/models/car.model';
 import { User } from '../../../core/models/user.model';
+import { Pagination } from '../../../core/models/api-response.model';
 import { StatusBadge } from '../../../shared/status-badge/status-badge';
+import { PaginationComponent } from '../../../shared/pagination/pagination';
 
 @Component({
   selector: 'app-admin-reports',
-  imports: [FormsModule, StatusBadge],
+  imports: [FormsModule, DatePipe, RouterLink, StatusBadge, PaginationComponent],
   templateUrl: './admin-reports.html',
   styleUrl: './admin-reports.css',
 })
 export class AdminReports {
   private reportService = inject(ReportService);
+  private toast = inject(ToastService);
 
   reports = signal<Report[]>([]);
+  pagination = signal<Pagination>({ total: 0, page: 1, limit: 20, totalPages: 1 });
   loading = signal(true);
-  statusFilter = signal<'all' | 'pending' | 'resolved'>('all');
+  statusFilter = signal<'all' | ReportStatus>('pending');
   actingId = signal<string | null>(null);
 
   constructor() {
-    this.load();
+    this.load(1);
   }
 
-  carLabel(report: Report): string {
-    const car = report.car;
-    if (car && typeof car === 'object') {
-      const c = car as Pick<Car, 'brand' | 'model'>;
-      return `${c.brand} ${c.model}`;
-    }
-    return '—';
+  car(report: Report): Pick<Car, '_id' | 'brand' | 'model' | 'status'> | null {
+    return report.car && typeof report.car === 'object' ? report.car : null;
   }
 
   reporterLabel(report: Report): string {
@@ -42,17 +44,19 @@ export class AdminReports {
     return '—';
   }
 
-  load(): void {
+  load(page = this.pagination().page): void {
     this.loading.set(true);
     const current = this.statusFilter();
-    const status = current === 'all' ? undefined : (current as 'pending' | 'resolved');
-    this.reportService.getAllReports(status).subscribe({
-      next: (res) => {
-        this.reports.set(res.data);
-        this.loading.set(false);
-      },
-      error: () => this.loading.set(false),
-    });
+    this.reportService
+      .getAllReports({ page, limit: this.pagination().limit, status: current === 'all' ? undefined : current })
+      .subscribe({
+        next: (res) => {
+          this.reports.set(res.data.reports);
+          this.pagination.set(res.data.pagination);
+          this.loading.set(false);
+        },
+        error: () => this.loading.set(false),
+      });
   }
 
   resolve(report: Report): void {
@@ -60,6 +64,7 @@ export class AdminReports {
     this.reportService.updateStatus(report._id, 'resolved').subscribe({
       next: () => {
         this.actingId.set(null);
+        this.toast.success('Report resolved; the reporter has been notified.');
         this.load();
       },
       error: () => this.actingId.set(null),

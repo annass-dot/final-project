@@ -3,8 +3,79 @@ h2 {
   margin-bottom: 0.75rem;
 }
 
-.status-select {
-  width: auto;
-  padding: 0.35rem 0.6rem;
-  font-size: 0.85rem;
+.heading-row {
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.heading-row .page-heading {
+  margin-bottom: 0;
+}
+
+.stat-value.small {
+  font-size: 1.35rem;
+}
+
+.stat-link {
+  display: block;
+  transition: border-color 0.15s;
+}
+
+.stat-link:hover,
+.stat-link:focus-visible {
+  border-color: var(--primary);
+}
+
+.skeleton {
+  height: 96px;
+  background: linear-gradient(90deg, #eee 25%, #f6f6f6 37%, #eee 63%);
+  background-size: 400% 100%;
+  animation: shimmer 1.4s ease infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
+}
+
+.charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.span-2 {
+  grid-column: span 2;
+}
+
+.role-card {
+  padding: 1rem 1.25rem;
+}
+
+.role-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  gap: 2rem;
+  flex-wrap: wrap;
+}
+
+.role-list li {
+  display: flex;
+  gap: 0.5rem;
+}
+
+@media (max-width: 900px) {
+  .charts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .span-2 {
+    grid-column: auto;
+  }
 }

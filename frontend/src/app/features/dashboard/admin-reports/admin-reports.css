@@ -1,3 +1,13 @@
 .reason-cell {
   max-width: 280px;
 }
+
+.auto-width {
+  width: auto;
+}
+
+.car-link {
+  color: var(--primary-dark);
+  font-weight: 600;
+  margin-right: 0.4rem;
+}

@@ -1,87 +1,99 @@
-<h1 class="page-heading">Admin dashboard</h1>
-
-<div class="stats-grid">
-  <div class="stat-card">
-    <div class="stat-value">{{ totalUsers() }}</div>
-    <div class="stat-label">Total users</div>
-  </div>
-  <div class="stat-card">
-    <div class="stat-value">{{ activeListings() }}</div>
-    <div class="stat-label">Active listings</div>
-  </div>
-  <div class="stat-card">
-    <div class="stat-value">{{ soldToday() }}</div>
-    <div class="stat-label">Sold today</div>
-  </div>
-  <div class="stat-card">
-    <div class="stat-value">{{ pendingReports() }}</div>
-    <div class="stat-label">Pending reports</div>
-  </div>
-</div>
-
-<h2>Recent listings</h2>
-
-<div class="flex-gap mb-2">
-  <input type="text" placeholder="Search listings…" [formField]="filters.search" (keyup.enter)="loadCars()" />
-  <select [formField]="filters.status" (change)="loadCars()">
-    <option value="all">All status</option>
-    <option value="pending">Pending</option>
-    <option value="active">Active</option>
-    <option value="sold">Sold</option>
-    <option value="rejected">Rejected</option>
-  </select>
-  <button type="button" class="btn btn-secondary" (click)="loadCars()">Search</button>
-</div>
-
-@if (loading()) {
-  <p class="text-muted">Loading…</p>
-} @else if (cars().length === 0) {
-  <div class="empty-state">No listings found.</div>
-} @else {
-  <div class="table-wrap">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>Car</th>
-          <th>Seller</th>
-          <th>Price</th>
-          <th>Status</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (car of cars(); track car._id) {
-          <tr>
-            <td>{{ car.brand }} {{ car.model }} {{ car.year }}</td>
-            <td>{{ ownerName(car) }}</td>
-            <td>{{ car.price | number }} EGP</td>
-            <td><app-status-badge [status]="car.status" /></td>
-            <td>
-              <div class="flex-gap">
-                <select
-                  class="status-select"
-                  [value]="car.status"
-                  [disabled]="actingId() === car._id"
-                  (change)="changeStatus(car, $any($event.target).value)"
-                >
-                  <option value="pending">Pending</option>
-                  <option value="active">Active</option>
-                  <option value="sold">Sold</option>
-                  <option value="rejected">Rejected</option>
-                </select>
-                <button
-                  type="button"
-                  class="btn btn-danger btn-sm"
-                  [disabled]="actingId() === car._id"
-                  (click)="remove(car)"
-                >
-                  Remove
-                </button>
-              </div>
-            </td>
-          </tr>
+<div class="flex-between mb-2 heading-row">
+  <h1 class="page-heading">{{ auth.hasRole('admin') ? 'Admin' : 'Moderation' }} overview</h1>
+  <div class="flex-gap">
+    <button type="button" class="btn btn-secondary" (click)="load()" [disabled]="loading()">↻ Refresh</button>
+    @if (auth.hasRole('admin')) {
+      <button type="button" class="btn btn-primary" (click)="emailReport()" [disabled]="sendingReport()">
+        @if (sendingReport()) {
+          <span class="spinner"></span>
         }
-      </tbody>
-    </table>
+        Email me the report
+      </button>
+    }
   </div>
+</div>
+
+@if (loading() && !stats()) {
+  <div class="stats-grid" aria-busy="true" aria-label="Loading statistics">
+    @for (i of [1, 2, 3, 4]; track i) {
+      <div class="stat-card skeleton"></div>
+    }
+  </div>
+} @else if (error()) {
+  <div class="form-error-banner" role="alert">
+    {{ error() }} <button type="button" class="btn btn-secondary btn-sm" (click)="load()">Retry</button>
+  </div>
+} @else if (stats(); as s) {
+  <section aria-label="Key metrics" class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-value">{{ s.kpis.totalUsers | number }}</div>
+      <div class="stat-label">Users (+{{ s.kpis.newUsersToday }} today)</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">{{ s.kpis.activeListings | number }}</div>
+      <div class="stat-label">Active listings</div>
+    </div>
+    <a class="stat-card stat-link" routerLink="/dashboard/admin/listings" [queryParams]="{ status: 'pending' }">
+      <div class="stat-value">{{ s.kpis.pendingListings | number }}</div>
+      <div class="stat-label">Awaiting moderation →</div>
+    </a>
+    <a class="stat-card stat-link" routerLink="/dashboard/admin/reports">
+      <div class="stat-value">{{ s.kpis.pendingReports | number }}</div>
+      <div class="stat-label">Open reports →</div>
+    </a>
+    <div class="stat-card">
+      <div class="stat-value">{{ s.kpis.soldToday | number }}</div>
+      <div class="stat-label">Sold today ({{ s.kpis.soldListings | number }} total)</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">{{ s.kpis.totalViews | number }}</div>
+      <div class="stat-label">Listing views</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">{{ s.kpis.totalSaves | number }}</div>
+      <div class="stat-label">Saves &amp; inquiries</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value small">{{ s.kpis.inventoryValue | number }}</div>
+      <div class="stat-label">Active inventory (EGP)</div>
+    </div>
+  </section>
+
+  @if (charts(); as c) {
+    <section class="charts-grid" aria-label="Charts">
+      <app-chart
+        class="span-2"
+        type="line"
+        title="Listings per month (last 6 months)"
+        [labels]="c.monthly.labels"
+        [series]="c.monthly.series"
+      />
+      <app-chart type="doughnut" title="Listings by status" [labels]="c.status.labels" [series]="c.status.series" />
+      <app-chart
+        type="bar"
+        title="Top brands (published)"
+        [horizontal]="true"
+        [labels]="c.brand.labels"
+        [series]="c.brand.series"
+      />
+      <app-chart
+        type="bar"
+        title="Average price by category (EGP)"
+        [labels]="c.category.labels"
+        [series]="c.category.series"
+      />
+      <app-chart type="bar" title="Listings by city" [labels]="c.city.labels" [series]="c.city.series" />
+    </section>
+  }
+
+  <section class="card role-card mt-3" aria-label="Users by role">
+    <h2>Users by role</h2>
+    <ul class="role-list">
+      @for (r of s.usersByRole; track r.label) {
+        <li>
+          <span>{{ r.label | titlecase }}</span><strong>{{ r.value | number }}</strong>
+        </li>
+      }
+    </ul>
+  </section>
 }

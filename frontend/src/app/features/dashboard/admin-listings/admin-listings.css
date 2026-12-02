@@ -1,0 +1,67 @@
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  align-items: flex-end;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  min-width: 130px;
+  flex: 1 1 130px;
+}
+
+.field.grow {
+  flex: 2 1 220px;
+}
+
+.field label {
+  font-size: 0.8rem;
+  margin-bottom: 0.25rem;
+}
+
+.field.actions {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.result-count {
+  margin-bottom: 0.75rem;
+}
+
+.table-wrap.loading {
+  opacity: 0.55;
+}
+
+.car-link {
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+
+.car-link:hover {
+  text-decoration: underline;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 14, 30, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 1800;
+}
+
+.modal {
+  width: min(480px, 100%);
+  padding: 1.5rem;
+}
+
+.modal h2 {
+  font-size: 1.1rem;
+  margin-bottom: 1rem;
+}

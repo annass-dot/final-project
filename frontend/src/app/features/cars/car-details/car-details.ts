@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal, HostListener } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { CarService } from '../../../core/services/car.service';
@@ -10,6 +10,10 @@ import { Car } from '../../../core/models/car.model';
 import { User } from '../../../core/models/user.model';
 import { carImageUrl, userImageUrl } from '../../../core/utils/image.util';
 import { StatusBadge } from '../../../shared/status-badge/status-badge';
+import { ChatService } from '../../../core/services/chat.service';
+import { ReviewService } from '../../../core/services/review.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { RatingSummary, Review } from '../../../core/models/social.model';
 
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
@@ -17,7 +21,7 @@ const ZOOM_STEP = 0.5;
 
 @Component({
   selector: 'app-car-details',
-  imports: [RouterLink, FormsModule, DecimalPipe, StatusBadge],
+  imports: [RouterLink, FormsModule, DecimalPipe, DatePipe, StatusBadge],
   templateUrl: './car-details.html',
   styleUrl: './car-details.css',
 })
@@ -27,6 +31,9 @@ export class CarDetails {
   private carService = inject(CarService);
   private userService = inject(UserService);
   private reportService = inject(ReportService);
+  private chatService = inject(ChatService);
+  private reviewService = inject(ReviewService);
+  private toast = inject(ToastService);
   auth = inject(AuthService);
 
   car = signal<Car | null>(null);
@@ -81,13 +88,66 @@ export class CarDetails {
     return !!user?.favoriteCars?.includes(this.carId);
   });
 
+  // reviews of the seller
+  reviews = signal<Review[]>([]);
+  ratingSummary = signal<RatingSummary>({ average: 0, count: 0 });
+  reviewRating = 5;
+  reviewComment = '';
+  reviewError = signal<string | null>(null);
+  reviewSent = signal(false);
+  startingChat = signal(false);
+  stars = [1, 2, 3, 4, 5];
+
   constructor() {
     this.carService.getCarById(this.carId).subscribe({
       next: (res) => {
         this.car.set(res.data);
+        if (res.data.sellerRating) this.ratingSummary.set(res.data.sellerRating);
         this.loading.set(false);
+        const owner = this.owner();
+        if (owner) this.loadReviews(owner._id);
       },
       error: () => this.loading.set(false),
+    });
+  }
+
+  private loadReviews(sellerId: string): void {
+    this.reviewService.forSeller(sellerId).subscribe({
+      next: (res) => {
+        this.reviews.set(res.data.reviews);
+        this.ratingSummary.set(res.data.summary);
+      },
+      error: () => {},
+    });
+  }
+
+  private requireLogin(): boolean {
+    if (this.auth.isLoggedIn()) return true;
+    this.router.navigate(['/login'], { queryParams: { redirectTo: `/cars/${this.carId}` } });
+    return false;
+  }
+
+  /** Opens (or resumes) a real-time chat with the seller. */
+  startChat(): void {
+    if (!this.requireLogin()) return;
+    this.startingChat.set(true);
+    this.chatService.start(this.carId).subscribe({
+      next: (res) => this.router.navigate(['/dashboard/messages', res.data._id]),
+      error: () => this.startingChat.set(false),
+    });
+  }
+
+  submitReview(): void {
+    if (!this.requireLogin()) return;
+    this.reviewError.set(null);
+    this.reviewService.create(this.carId, this.reviewRating, this.reviewComment.trim()).subscribe({
+      next: () => {
+        this.reviewSent.set(true);
+        this.toast.success('Thanks for your review!');
+        const owner = this.owner();
+        if (owner) this.loadReviews(owner._id);
+      },
+      error: (err) => this.reviewError.set(err.error?.message || 'Could not submit your review.'),
     });
   }
 
@@ -214,17 +274,17 @@ export class CarDetails {
     });
   }
 
-  submitReport(): void {
-    if (!this.auth.isLoggedIn()) {
-      this.router.navigate(['/login'], { queryParams: { redirectTo: `/cars/${this.carId}` } });
-      return;
-    }
+  reportError = signal<string | null>(null);
 
+  submitReport(): void {
+    if (!this.requireLogin()) return;
+    this.reportError.set(null);
     this.reportService.createReport(this.carId, this.reportReason).subscribe({
       next: () => {
         this.reportSent.set(true);
         this.showReportForm.set(false);
       },
+      error: (err) => this.reportError.set(err.error?.message || 'Could not submit the report.'),
     });
   }
 }
