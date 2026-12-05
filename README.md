@@ -7,11 +7,11 @@ SiarHub is a full-stack, multi-user marketplace where people list new and used c
 | | URL |
 |---|---|
 | 🌐 Live web app | **https://siarhub.vercel.app** *(replace after deploying)* |
-| ⚙️ Live API | **https://siarhub-api.onrender.com/api/v1** |
-| ❤️ Health check | https://siarhub-api.onrender.com/api/health |
-| 📘 API docs (Swagger UI) | https://siarhub-api.onrender.com/api/v1/docs |
+| ⚙️ Live API | **https://HF_USER-siarhub-api.hf.space/api/v1** |
+| ❤️ Health check | https://HF_USER-siarhub-api.hf.space/api/health |
+| 📘 API docs (Swagger UI) | https://HF_USER-siarhub-api.hf.space/api/v1/docs |
 
-> The free Render tier sleeps after 15 minutes of inactivity. Open the health URL about one minute before a demo to wake it up.
+> The free Hugging Face Space sleeps after 48 hours without traffic. Open the health URL about one minute before a demo in case it needs to wake up.
 
 ---
 
@@ -40,7 +40,7 @@ These accounts are created by `npm run seed` together with 60+ realistic listing
 | **Database** | MongoDB Atlas, **9 collections** with 1-to-many and many-to-many relations, schema validation, compound/text/TTL indexes, versioned **migrations**, deterministic **seed** script, cascading deletes |
 | **Security** | Helmet headers, strict CORS whitelist, global + auth rate limiting, NoSQL-injection-safe query builder (field/operator whitelist, regex escaping), XSS sanitisation, upload type/size limits, secrets only in env vars, secret scan in CI |
 | **Testing** | **53 automated tests**: 34 backend API integration tests (Jest + Supertest + in-memory MongoDB) and 19 frontend tests (Vitest: services, guards, interceptor, components, forms) |
-| **DevOps** | GitHub Actions: test → build → audit → secret scan → deploy (Render + Vercel deploy hooks) → live health smoke test. HTTPS on both hosts, `/api/health` readiness probe used by Render |
+| **DevOps** | GitHub Actions: test → build → audit → secret scan → deploy (Docker image to Hugging Face Spaces + Vercel deploy hook) → live health smoke test. HTTPS on both hosts, `/api/health` readiness probe |
 
 ---
 
@@ -55,7 +55,7 @@ flowchart LR
     S[Static SPA build]
     R[/api/* rewrite proxy/]
   end
-  subgraph Render["Render (HTTPS)"]
+  subgraph HF["Hugging Face Spaces · Docker (HTTPS)"]
     A[Express 5 REST API<br/>/api/v1]
     W[Socket.IO server]
     Q[Job queue + cron scheduler]
@@ -73,11 +73,11 @@ flowchart LR
   A -- image upload --> C
   B -- images --> C
   Q -- e-mails --> M
-  GH[GitHub Actions] -- deploy hooks --> Render
+  GH[GitHub Actions] -- git push backend/ --> HF
   GH -- deploy hooks --> Vercel
 ```
 
-**Request flow.** The SPA calls `/api/v1/...` on its own origin, and Vercel rewrites the call to Render. Because of this, the refresh-token cookie is first-party (`SameSite=Lax`, `HttpOnly`, `Secure`). The short-lived access token is sent as a `Bearer` header. Socket.IO connects straight to Render and authenticates with the access token during the handshake.
+**Request flow.** The SPA calls `/api/v1/...` on its own origin, and Vercel rewrites the call to the API container. Because of this, the refresh-token cookie is first-party (`SameSite=Lax`, `HttpOnly`, `Secure`). The short-lived access token is sent as a `Bearer` header. Socket.IO connects straight to the API container and authenticates with the access token during the handshake.
 
 More detail: [docs/technical-report.md](docs/technical-report.md) · ERD: [docs/ERD.md](docs/ERD.md) · Requirements: [docs/SRS.md](docs/SRS.md) · Wireframes: [docs/wireframes.md](docs/wireframes.md)
 
@@ -103,7 +103,8 @@ frontend/               Angular SPA
   src/app/layout         header, sidebar, layouts
 docs/                   SRS, ERD, wireframes, technical report, deployment guide
 .github/workflows/      CI/CD pipeline
-render.yaml             Render blueprint (API)
+backend/Dockerfile      API container image (Hugging Face Spaces / any host)
+render.yaml             alternative Render blueprint
 frontend/vercel.json    Vercel config (SPA + API rewrite + security headers)
 ```
 
@@ -145,11 +146,11 @@ The step-by-step guide is in [docs/deployment.md](docs/deployment.md). In short:
 
 1. **MongoDB Atlas**: create a free M0 cluster and a DB user, allow `0.0.0.0/0`, and copy the connection string.
 2. **Cloudinary**: copy the `CLOUDINARY_URL`.
-3. **Render**: *New → Blueprint* → select this repo (uses `render.yaml`) and fill in the secret env vars. Copy the **Deploy Hook URL**.
-4. **Vercel**: import the repo with root directory `frontend`. Set the API host in `frontend/vercel.json` and `frontend/src/environments/environment.ts` to your Render URL. Create a **Deploy Hook** for `main`.
+3. **Hugging Face Spaces**: create a *Docker* Space named `siarhub-api`, add the secret env vars in its settings, and create a **Write** access token.
+4. **Vercel**: import the repo with root directory `frontend`. Set the API host in `frontend/vercel.json` and `frontend/src/environments/environment.ts` to your Space URL. Create a **Deploy Hook** for `main`.
 5. **GitHub → Settings → Secrets and variables → Actions**:
-   - secrets `RENDER_DEPLOY_HOOK_URL`, `VERCEL_DEPLOY_HOOK_URL`
-   - variables `API_URL` (Render URL), `FRONTEND_URL` (Vercel URL)
+   - secrets `HF_TOKEN`, `VERCEL_DEPLOY_HOOK_URL`
+   - variables `HF_SPACE` (`<hf-user>/siarhub-api`), `API_URL` (Space URL), `FRONTEND_URL` (Vercel URL)
 6. Push to `main`. The pipeline tests, deploys and smoke-tests the live site.
 
 ---

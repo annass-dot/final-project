@@ -1,53 +1,77 @@
-# Deployment guide (Atlas + Render + Vercel + GitHub Actions)
+# Deployment guide (Atlas + Hugging Face Spaces + Vercel + GitHub Actions)
 
-The whole setup takes about 30 minutes and uses only free tiers.
+Every service used here has a free tier that **does not require a credit card**.
 
-## 1. MongoDB Atlas (managed database)
-1. https://cloud.mongodb.com → create a free **M0** cluster.
-2. *Database Access* → add a user with a strong password.
-3. *Network Access* → add `0.0.0.0/0` (Render's outbound IPs are dynamic).
-4. *Connect → Drivers* → copy the `mongodb+srv://…` string. This is `MONGO_URI`.
+| Piece | Host | URL shape |
+|---|---|---|
+| Database | MongoDB Atlas (M0) | `mongodb+srv://…` |
+| Images | Cloudinary | `res.cloudinary.com/…` |
+| API (Express + Socket.IO) | Hugging Face Spaces, Docker SDK | `https://<hf-user>-siarhub-api.hf.space` |
+| Web app (Angular) | Vercel (Hobby) | `https://<project>.vercel.app` |
+| CI/CD | GitHub Actions | |
 
-## 2. Cloudinary (image storage)
-1. https://console.cloudinary.com → *Settings → API Keys*.
-2. Copy the **API environment variable** (`cloudinary://<key>:<secret>@<cloud>`). This is `CLOUDINARY_URL`.
+> `render.yaml` is kept as an alternative API host (Render requires card verification on some accounts). `backend/Dockerfile` also works on any container platform.
 
-## 3. SMTP (e-mails, optional but recommended)
-Any provider works, for example Brevo (free, 300 mails/day) at *SMTP & API → SMTP*. Set `SMTP_HOST`, `SMTP_PORT=587`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM`. Without SMTP the jobs still run and log the e-mails instead of sending them.
+## 1. MongoDB Atlas
+1. https://cloud.mongodb.com → a free **M0** cluster.
+2. *Security → Database & Network Access*: add a database user; the IP access list must contain `0.0.0.0/0`.
+3. *Clusters → Connect → Drivers*: copy the `mongodb+srv://…` string. This is `MONGO_URI`.
 
-## 4. Render (API)
-1. https://dashboard.render.com → **New → Blueprint** → connect this GitHub repo. Render reads `render.yaml`.
-2. Fill the variables marked `sync: false`: `MONGO_URI`, `FRONTEND_ORIGIN` (your Vercel URL, e.g. `https://siarhub.vercel.app`), `CLOUDINARY_URL`, and the SMTP settings.
-3. After the first deploy, open `https://<service>.onrender.com/api/health`. It should return `"status":"ok"`.
-4. Seed the production database once from your machine:
-   ```bash
-   cd backend
-   # temporarily point .env at the Atlas production DB
-   npm run migrate && npm run seed -- --force
-   ```
-5. *Settings → Deploy Hook* → copy the URL. This is the GitHub secret `RENDER_DEPLOY_HOOK_URL`.
+## 2. Cloudinary
+*Settings → API Keys*: build `cloudinary://<API_KEY>:<API_SECRET>@<CLOUD_NAME>`. This is `CLOUDINARY_URL`.
 
-## 5. Vercel (frontend)
-1. Replace `siarhub-api.onrender.com` with your Render host in:
-   * `frontend/vercel.json` (the `/api/:path*` rewrite)
-   * `frontend/src/environments/environment.ts` (`socketUrl`)
-2. https://vercel.com → **Add New Project** → import the repo → **Root Directory: `frontend`**. Build settings come from `vercel.json`.
+## 3. Hugging Face Spaces (API)
+1. Sign up at https://huggingface.co/join (e-mail only, no card).
+2. **New Space** (https://huggingface.co/new-space):
+   * Space name: `siarhub-api`
+   * SDK: **Docker** → *Blank* template
+   * Hardware: **CPU basic · free**
+   * Visibility: **Public** (the API must be reachable by the browser; secrets stay private)
+3. Space → **Settings → Variables and secrets → New secret**, one per row:
+
+   | Name | Value |
+   |---|---|
+   | `MONGO_URI` | Atlas connection string |
+   | `DB_NAME` | `siarhub` |
+   | `JWT_SECRET` | a random string of 40+ characters |
+   | `CLOUDINARY_URL` | Cloudinary URL |
+   | `FRONTEND_ORIGIN` | your Vercel URL, e.g. `https://siarhub.vercel.app` |
+   | `COOKIE_SAMESITE` | `lax` |
+   | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | optional (Brevo etc.) |
+
+4. **Access token for CI:** your avatar → *Settings → Access Tokens → Create new token* → type **Write** → copy it. This is the GitHub secret `HF_TOKEN`.
+5. The API URL is `https://<hf-user>-siarhub-api.hf.space` (shown under *⋯ → Embed this Space → Direct URL*). Check `…/api/health` once deployed.
+
+The container runs `node scripts/migrate.js up && node server.js`, so migrations apply on every deploy. A free Space sleeps after 48 h without traffic and wakes up on the next request.
+
+## 4. Vercel (web app)
+1. Put your API host in:
+   * `frontend/vercel.json`: the `/api/:path*` rewrite destination
+   * `frontend/src/environments/environment.ts`: `socketUrl`
+2. https://vercel.com → **Add New Project** → import the repo → **Root Directory: `frontend`** → Deploy. Build settings come from `vercel.json`.
 3. *Settings → Git → Deploy Hooks* → create a hook for branch `main`. This is the GitHub secret `VERCEL_DEPLOY_HOOK_URL`.
-   (`vercel.json` turns off Vercel's own auto-deploy on `main`, so production deploys only happen after CI passes.)
 
-## 6. GitHub Actions (CI/CD)
+## 5. GitHub Actions
 Repository → *Settings → Secrets and variables → Actions*:
 
 | Type | Name | Value |
 |---|---|---|
-| Secret | `RENDER_DEPLOY_HOOK_URL` | Render deploy hook |
+| Secret | `HF_TOKEN` | Hugging Face write token |
 | Secret | `VERCEL_DEPLOY_HOOK_URL` | Vercel deploy hook |
-| Variable | `API_URL` | `https://<service>.onrender.com` |
+| Variable | `HF_SPACE` | `<hf-user>/siarhub-api` |
+| Variable | `API_URL` | `https://<hf-user>-siarhub-api.hf.space` |
 | Variable | `FRONTEND_URL` | `https://<project>.vercel.app` |
 
-Push to `main` and watch *Actions*: backend tests → frontend tests/build → secret scan → deploy → health check.
+Pushing to `main` (or *Actions → CI/CD → Run workflow*) runs the tests, publishes `backend/` to the Space, triggers Vercel, waits for `/api/health` and smoke-tests the site.
+
+## 6. Demo data
+With `backend/.env` pointing at Atlas (`DB_NAME=siarhub`):
+```bash
+cd backend
+npm run migrate && npm run seed
+```
+Demo accounts: `admin@siarhub.com / Admin@12345`, `moderator@siarhub.com / Moder@12345`, `user@siarhub.com / User@12345`.
 
 ## 7. Before the defense
-* Open `/api/health` about one minute early to wake the free Render instance.
-* Check the three demo accounts can log in on the live site.
-* Optionally add an uptime monitor (e.g. UptimeRobot, free) on `/api/health` every 5 minutes. It keeps the instance warm and gives you a status page.
+* Open the site (or `/api/health`) a minute early in case the Space was asleep.
+* Log in with all three demo accounts on the live URL.
