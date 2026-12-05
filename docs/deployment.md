@@ -44,22 +44,28 @@ The container runs `node scripts/migrate.js up && node server.js`, so migrations
 **Troubleshooting (Deploy Logs):** `uri ... got "undefined"` means the variables are missing; `bad auth : authentication failed` means the user/password in `MONGO_URI` is wrong (reset the Atlas user password with *Autogenerate* so it has no special characters).
 
 ## 4. Vercel (web app)
-1. Put your API host in:
-   * `frontend/vercel.json`: the `/api/:path*` rewrite destination (already set to https://final-project-production-296b4e95.up.railway.app)
-   * `frontend/src/environments/environment.ts`: `socketUrl`
-2. https://vercel.com → **Add New Project** → import the repo → **Root Directory: `frontend`** → Deploy. Build settings come from `vercel.json`.
-3. *Settings → Git → Deploy Hooks* → create a hook for branch `main`. This is the GitHub secret `VERCEL_DEPLOY_HOOK_URL`.
+Live: **https://siarhub.vercel.app** (project `siarhub`).
+
+First deploy, from the `frontend/` folder:
+```bash
+npx vercel@latest login              # human step: approve the device code in the browser
+npx vercel@latest link --yes --project siarhub
+npx vercel@latest deploy --prod --yes
+```
+`frontend/vercel.json` supplies the build command, the output folder, the `/api/*` rewrite to Railway and the security headers. After that, GitHub Actions redeploys production on every push to `main` that passes CI.
+
+**Token for CI:** https://vercel.com/account/settings/tokens → *Create Token* (scope: your account) → add it as the GitHub secret `VERCEL_TOKEN`. The project and org IDs are already in the workflow.
 
 ## 5. GitHub Actions
 Repository → *Settings → Secrets and variables → Actions*:
 
 | Type | Name | Value |
 |---|---|---|
-| Secret | `VERCEL_DEPLOY_HOOK_URL` | Vercel deploy hook |
+| Secret | `VERCEL_TOKEN` | Vercel access token |
 | Variable | `API_URL` | `https://final-project-production-296b4e95.up.railway.app` (optional, this is the default) |
-| Variable | `FRONTEND_URL` | `https://<project>.vercel.app` |
+| Variable | `FRONTEND_URL` | `https://siarhub.vercel.app` (optional, this is the default) |
 
-Pushing to `main` runs the tests; once they pass, Railway deploys the API (Wait for CI) and the workflow triggers Vercel, waits for `/api/health` and smoke-tests the site.
+Pushing to `main` runs the tests; once they pass, Railway deploys the API (Wait for CI) and the workflow deploys the web app with the Vercel CLI, waits for `/api/health` and smoke-tests the site.
 
 ## 6. Demo data
 With `backend/.env` pointing at Atlas (`DB_NAME=siarhub`):

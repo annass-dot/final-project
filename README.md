@@ -6,7 +6,7 @@ SiarHub is a full-stack, multi-user marketplace where people list new and used c
 
 | | URL |
 |---|---|
-| 🌐 Live web app | **https://siarhub.vercel.app** *(replace after deploying)* |
+| 🌐 Live web app | **https://siarhub.vercel.app** |
 | ⚙️ Live API | **https://final-project-production-296b4e95.up.railway.app/api/v1** |
 | ❤️ Health check | https://final-project-production-296b4e95.up.railway.app/api/health |
 | 📘 API docs (Swagger UI) | https://final-project-production-296b4e95.up.railway.app/api/v1/docs |
@@ -40,7 +40,7 @@ These accounts are created by `npm run seed` together with 60+ realistic listing
 | **Database** | MongoDB Atlas, **9 collections** with 1-to-many and many-to-many relations, schema validation, compound/text/TTL indexes, versioned **migrations**, deterministic **seed** script, cascading deletes |
 | **Security** | Helmet headers, strict CORS whitelist, global + auth rate limiting, NoSQL-injection-safe query builder (field/operator whitelist, regex escaping), XSS sanitisation, upload type/size limits, secrets only in env vars, secret scan in CI |
 | **Testing** | **53 automated tests**: 34 backend API integration tests (Jest + Supertest + in-memory MongoDB) and 19 frontend tests (Vitest: services, guards, interceptor, components, forms) |
-| **DevOps** | GitHub Actions: test → build → audit → secret scan → deploy (Railway builds the Docker image after CI passes + Vercel deploy hook) → live health smoke test. HTTPS on both hosts, `/api/health` readiness probe |
+| **DevOps** | GitHub Actions: test → build → audit → secret scan → deploy (Railway builds the Docker image after CI passes + Vercel CLI) → live health smoke test. HTTPS on both hosts, `/api/health` readiness probe |
 
 ---
 
@@ -74,7 +74,7 @@ flowchart LR
   B -- images --> C
   Q -- e-mails --> M
   GH[GitHub Actions] -- CI gate --> HF
-  GH -- deploy hooks --> Vercel
+  GH -- vercel deploy --> Vercel
 ```
 
 **Request flow.** The SPA calls `/api/v1/...` on its own origin, and Vercel rewrites the call to the API container. Because of this, the refresh-token cookie is first-party (`SameSite=Lax`, `HttpOnly`, `Secure`). The short-lived access token is sent as a `Bearer` header. Socket.IO connects straight to the API container and authenticates with the access token during the handshake.
@@ -147,9 +147,9 @@ The step-by-step guide is in [docs/deployment.md](docs/deployment.md). In short:
 1. **MongoDB Atlas**: create a free M0 cluster and a DB user, allow `0.0.0.0/0`, and copy the connection string.
 2. **Cloudinary**: copy the `CLOUDINARY_URL`.
 3. **Railway**: *New Project → Deploy from GitHub repo* → set **Root Directory** to `backend` (it builds `backend/Dockerfile`), add the env vars in the *Variables* tab (Raw Editor), enable **Wait for CI**, and **Generate Domain** on port `7860`.
-4. **Vercel**: import the repo with root directory `frontend`. Set the API host in `frontend/vercel.json` and `frontend/src/environments/environment.ts` to your Railway URL. Create a **Deploy Hook** for `main`.
+4. **Vercel**: import the repo with root directory `frontend`. Set the API host in `frontend/vercel.json` and `frontend/src/environments/environment.ts` to your Railway URL. Then `vercel link` + `vercel deploy --prod` from `frontend/` (see docs/deployment.md).
 5. **GitHub → Settings → Secrets and variables → Actions**:
-   - secret `VERCEL_DEPLOY_HOOK_URL`
+   - secret `VERCEL_TOKEN`
    - variables `API_URL` (Railway URL), `FRONTEND_URL` (Vercel URL)
 6. Push to `main`. The pipeline tests, deploys and smoke-tests the live site.
 

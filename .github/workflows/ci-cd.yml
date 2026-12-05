@@ -2,7 +2,7 @@ name: CI/CD
 
 # Tests run on every push and pull request.
 # A push to `main` that passes all checks deploys the backend (Docker container on
-# Railway, gated on CI) and the frontend (Vercel deploy hook), then smoke-tests the live URLs.
+# Railway) and the frontend (Vercel CLI), then smoke-tests the live URLs.
 on:
   push:
     branches: ["**"]
@@ -94,16 +94,28 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: production
-      url: ${{ vars.FRONTEND_URL }}
+      url: https://siarhub.vercel.app
     env:
       API_URL: ${{ vars.API_URL || 'https://final-project-production-296b4e95.up.railway.app' }}
+      FRONTEND_URL: ${{ vars.FRONTEND_URL || 'https://siarhub.vercel.app' }}
+      # Vercel project identifiers (not secrets); the access token is a repository secret
+      VERCEL_ORG_ID: team_60EhqRqWORomyCvWqx0ghWgf
+      VERCEL_PROJECT_ID: prj_GrpgAs3ztlzGuhfa5gd5BQPOyvLL
     steps:
       # The API is deployed by Railway itself: its GitHub integration builds
-      # backend/Dockerfile on every push to main, and its "Wait for CI" setting holds
-      # that deploy until this workflow's checks pass. Here we trigger the frontend
-      # deploy and then verify both live services.
-      - name: Trigger Vercel deploy (web)
-        run: curl -fsS -X POST "${{ secrets.VERCEL_DEPLOY_HOOK_URL }}"
+      # backend/Dockerfile on every push to main. This job deploys the web app with
+      # the Vercel CLI (only after all checks above pass) and verifies both services.
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Deploy web app to Vercel (production)
+        working-directory: frontend
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          test -n "$VERCEL_TOKEN" || { echo "::error::Add the VERCEL_TOKEN repository secret"; exit 1; }
+          npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
       - name: Wait for API health check
         run: |
           for i in $(seq 1 30); do
@@ -113,6 +125,6 @@ jobs:
           echo "::error::API did not become healthy"; exit 1
       - name: Smoke test frontend
         run: |
-          sleep 30
-          curl -fsS -o /dev/null -w "Frontend HTTP %{http_code}\n" "${{ vars.FRONTEND_URL }}"
-          curl -fsS "${{ vars.FRONTEND_URL }}/api/health"
+          curl -fsS -o /dev/null -w "Frontend HTTP %{http_code}\n" "$FRONTEND_URL"
+          curl -fsS -o /dev/null -w "Deep link /cars HTTP %{http_code}\n" "$FRONTEND_URL/cars"
+          curl -fsS "$FRONTEND_URL/api/health"

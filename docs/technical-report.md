@@ -90,7 +90,7 @@ Every test file starts its own in-memory MongoDB, so tests are isolated and neve
 
 ## 8. Deployment & DevOps
 
-`push → GitHub Actions: backend tests ‖ frontend tests + build ‖ secret scan → (main only) Railway rebuilds the Docker image once CI passes ("Wait for CI") + Vercel deploy hook → poll /api/health → smoke-test SPA and proxied API`.
+`push → GitHub Actions: backend tests ‖ frontend tests + build ‖ secret scan → (main only) Railway rebuilds the Docker image once CI passes ("Wait for CI") + Vercel CLI deploy → poll /api/health → smoke-test SPA and proxied API`.
 
 The pipeline polls `/api/health` (which pings MongoDB and returns 503 when it is unreachable) before declaring a deploy successful. The container runs pending migrations at start-up, so schema changes ship with the code. Graceful shutdown on `SIGTERM` lets in-flight requests finish during redeploys.
 
