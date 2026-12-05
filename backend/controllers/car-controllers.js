@@ -1,335 +1,226 @@
 const Car = require("../models/car-model");
-const deleteUploadedFile = require("../utils/delete-uploaded-file");
+const User = require("../models/user-model");
+const Report = require("../models/report-model");
+const Review = require("../models/review-model");
+const Conversation = require("../models/conversation-model");
+const Message = require("../models/message-model");
+const AppError = require("../utils/app-error");
+const respond = require("../utils/respond");
+const { buildFilter, buildSort, getPagination, paginationMeta, escapeRegex } = require("../utils/query-builder");
+const { uploadImages, deleteImages } = require("../services/storage");
+const { STAFF } = require("../middleware/authorize-middleware");
+const notify = require("../services/notify");
+const audit = require("../services/audit");
 
+const PUBLIC_STATUSES = ["active", "sold"];
+
+// Fields that may be filtered from the query string, with their types
+const FILTER_SCHEMA = {
+  brand: { type: "text" },
+  model: { type: "text" },
+  title: { type: "text" },
+  city: { type: "exact" },
+  category: { type: "exact" },
+  condition: { type: "exact" },
+  fuelType: { type: "exact" },
+  transmission: { type: "exact" },
+  status: { type: "exact" },
+  year: { type: "number" },
+  price: { type: "number" },
+  mileage: { type: "number" },
+  createdAt: { type: "date" },
+  updatedAt: { type: "date" },
+  soldAt: { type: "date" },
+};
+const SORTABLE = ["price", "year", "mileage", "createdAt", "views", "inquiries"];
+const EDITABLE = [
+  "title",
+  "brand",
+  "model",
+  "year",
+  "category",
+  "condition",
+  "fuelType",
+  "transmission",
+  "mileage",
+  "description",
+  "price",
+  "color",
+  "city",
+];
 const ENUM_FIELDS = ["category", "condition", "fuelType", "transmission"];
 
-const lowercaseEnumFields = (data) => {
-  ENUM_FIELDS.forEach((field) => {
-    if (data[field]) {
-      data[field] = data[field].toLowerCase();
-    }
-  });
+const isStaff = (req) => STAFF.includes(req.userRole);
+
+const pickEditable = (body) => {
+  const data = {};
+  for (const key of EDITABLE) {
+    if (body[key] === undefined || body[key] === "") continue;
+    data[key] = ENUM_FIELDS.includes(key) ? String(body[key]).toLowerCase() : body[key];
+  }
   return data;
 };
 
-const deleteImages = (filenames = []) => {
-  filenames.forEach((filename) => deleteUploadedFile("cars", filename));
-};
-
-const queriesIntoMongoDBOperators = (reqQuery) => {
-  const queryObj = { ...reqQuery };
-  const excludedFields = ["page", "sort", "limit", "fields"];
-  excludedFields.forEach((field) => delete queryObj[field]);
-
-  const mongoQuery = {};
-
-  for (const key in queryObj) {
-    const value = queryObj[key];
-
-    if (value && typeof value === "object") {
-      mongoQuery[key] = {};
-      for (const op in value) {
-        const mongoOperator = `$${op}`;
-        let opValue = value[op];
-
-        if (op === "in") {
-          opValue = opValue.split(",");
-        } else if (!isNaN(opValue) && opValue !== "") {
-          opValue = Number(opValue);
-        }
-
-        mongoQuery[key][mongoOperator] = opValue;
-      }
-    } else {
-      mongoQuery[key] = { $regex: value, $options: "i" };
-    }
-  }
-
-  return mongoQuery;
+const loadCarOr404 = async (id) => {
+  const car = await Car.findById(id);
+  if (!car) throw new AppError("Car not found", 404);
+  return car;
 };
 
 const getAllCars = async (req, res) => {
-  try {
-    const mongoQuery = queriesIntoMongoDBOperators(req.query);
+  const filter = buildFilter(req.query, FILTER_SCHEMA);
 
-    let query = Car.find(mongoQuery).populate("owner", "firstName lastName");
-
-    if (req.query.sort) {
-      const sortBy = req.query.sort.split(",").join(" ");
-      query = query.sort(sortBy);
-    } else {
-      query = query.sort("-createdAt");
-    }
-
-    const page = parseInt(req.query.page, 10) || 1;
-    const limit = parseInt(req.query.limit, 10) || 10;
-    const skip = (page - 1) * limit;
-
-    query = query.skip(skip).limit(limit);
-
-    const [cars, total] = await Promise.all([
-      query,
-      Car.countDocuments(mongoQuery),
-    ]);
-
-    res.status(200).json({
-      status: "success",
-      message: "Cars retrieved successfully",
-      data: {
-        cars,
-        pagination: {
-          total,
-          page,
-          limit,
-          totalPages: Math.ceil(total / limit) || 1,
-        },
-      },
-    });
-  } catch (error) {
-    res.status(400).json({
-      status: "fail",
-      message: error.message,
-      data: null,
-    });
+  // Visitors and regular users only ever see published listings
+  if (!isStaff(req)) {
+    const requested = typeof filter.status === "string" ? filter.status : null;
+    filter.status = PUBLIC_STATUSES.includes(requested) ? requested : { $in: PUBLIC_STATUSES };
   }
+
+  if (req.query.q) {
+    const rx = { $regex: escapeRegex(String(req.query.q).slice(0, 100)), $options: "i" };
+    filter.$or = [{ title: rx }, { brand: rx }, { model: rx }];
+  }
+
+  const { page, limit, skip } = getPagination(req.query, 10, 100);
+  const sort = buildSort(req.query.sort, SORTABLE);
+
+  const [cars, total] = await Promise.all([
+    Car.find(filter).sort(sort).skip(skip).limit(limit).populate("owner", "firstName lastName").lean(),
+    Car.countDocuments(filter),
+  ]);
+
+  respond(res, 200, "Cars retrieved successfully", { cars, pagination: paginationMeta(total, page, limit) });
 };
 
 const getMyCars = async (req, res) => {
-  try {
-    const cars = await Car.find({ owner: req.userId }).sort("-createdAt");
-
-    res.status(200).json({
-      status: "success",
-      message: "Your cars retrieved successfully",
-      data: cars,
-    });
-  } catch (error) {
-    res.status(400).json({
-      status: "fail",
-      message: error.message,
-      data: null,
-    });
-  }
+  const cars = await Car.find({ owner: req.userId }).sort("-createdAt").lean();
+  respond(res, 200, "Your cars retrieved successfully", cars);
 };
 
 const getCarById = async (req, res) => {
-  try {
-    const car = await Car.findByIdAndUpdate(
-      req.params.id,
-      { $inc: { views: 1 } },
-      { new: true }
-    ).populate("owner", "firstName lastName phone email imageUrl");
+  const car = await Car.findById(req.params.id).populate("owner", "firstName lastName phone email imageUrl");
+  if (!car) throw new AppError("Car not found", 404);
 
-    if (!car) {
-      return res.status(404).json({
-        status: "fail",
-        message: "Car not found",
-        data: null,
-      });
-    }
-
-    res.status(200).json({
-      status: "success",
-      message: "Car retrieved successfully",
-      data: car,
-    });
-  } catch (error) {
-    res.status(400).json({
-      status: "fail",
-      message: error.message,
-      data: null,
-    });
+  const isOwner = req.userId && car.owner?._id.toString() === req.userId;
+  if (!PUBLIC_STATUSES.includes(car.status) && !isOwner && !isStaff(req)) {
+    throw new AppError("Car not found", 404);
   }
+
+  if (!isOwner) await Car.updateOne({ _id: car._id }, { $inc: { views: 1 } });
+
+  const sellerRating = car.owner ? await Review.sellerSummary(car.owner._id) : { average: 0, count: 0 };
+  respond(res, 200, "Car retrieved successfully", { ...car.toObject(), sellerRating });
 };
 
 const createCar = async (req, res) => {
-  try {
-    const carData = lowercaseEnumFields({ ...req.body });
+  const car = new Car({
+    ...pickEditable(req.body),
+    owner: req.userId,
+    // staff-created listings skip the moderation queue
+    status: isStaff(req) ? "active" : "pending",
+  });
 
-    delete carData.status;
-    delete carData.owner;
-    delete carData.views;
-    delete carData.inquiries;
+  await car.validate(); // validate before uploading so invalid requests leave no orphan files
+  if (req.files?.length) car.images = await uploadImages(req.files, "cars");
+  await car.save();
 
-    carData.owner = req.userId;
-    carData.status = req.userRole === "admin" ? "active" : "pending";
-
-    if (req.files && req.files.length) {
-      carData.images = req.files.map((file) => file.filename);
-    }
-
-    const newCar = await Car.create(carData);
-
-    res.status(201).json({
-      status: "success",
-      message: "Car created successfully",
-      data: newCar,
-    });
-  } catch (error) {
-    if (req.files && req.files.length) {
-      deleteImages(req.files.map((file) => file.filename));
-    }
-    res.status(400).json({
-      status: "fail",
-      message: error.message,
-      data: null,
-    });
-  }
+  respond(res, 201, isStaff(req) ? "Car published" : "Car submitted for review", car);
 };
 
 const updateCar = async (req, res) => {
-  try {
-    const car = await Car.findById(req.params.id);
+  const car = await loadCarOr404(req.params.id);
+  const isOwner = car.owner.toString() === req.userId;
+  if (!isOwner && !isStaff(req)) throw new AppError("You do not have permission to edit this car", 403);
 
-    if (!car) {
-      if (req.files && req.files.length) {
-        deleteImages(req.files.map((file) => file.filename));
-      }
-      return res.status(404).json({
-        status: "fail",
-        message: "Car not found",
-        data: null,
-      });
-    }
-
-    const isOwner = car.owner.toString() === req.userId;
-    const isAdmin = req.userRole === "admin";
-
-    if (!isOwner && !isAdmin) {
-      if (req.files && req.files.length) {
-        deleteImages(req.files.map((file) => file.filename));
-      }
-      return res.status(403).json({
-        status: "fail",
-        message: "You do not have permission to edit this car",
-        data: null,
-      });
-    }
-
-    const updates = lowercaseEnumFields({ ...req.body });
-    delete updates.status;
-    delete updates.owner;
-    delete updates.views;
-    delete updates.inquiries;
-
-    if (req.files && req.files.length) {
-      deleteImages(car.images);
-      updates.images = req.files.map((file) => file.filename);
-    }
-
-    Object.assign(car, updates);
-    await car.save();
-
-    res.status(200).json({
-      status: "success",
-      message: "Car updated successfully",
-      data: car,
-    });
-  } catch (error) {
-    if (req.files && req.files.length) {
-      deleteImages(req.files.map((file) => file.filename));
-    }
-    res.status(400).json({
-      status: "fail",
-      message: error.message,
-      data: null,
-    });
+  Object.assign(car, pickEditable(req.body));
+  // a rejected listing edited by its owner goes back to the moderation queue
+  if (isOwner && !isStaff(req) && car.status === "rejected") {
+    car.status = "pending";
+    car.rejectionReason = undefined;
   }
+  await car.validate();
+
+  if (req.files?.length) {
+    const oldImages = car.images;
+    car.images = await uploadImages(req.files, "cars");
+    await car.save();
+    await deleteImages(oldImages, "cars");
+  } else {
+    await car.save();
+  }
+
+  respond(res, 200, "Car updated successfully", car);
 };
 
+const STATUS_NOTIFICATIONS = {
+  active: { type: "listing-approved", title: "Your listing is live", email: true },
+  rejected: { type: "listing-rejected", title: "Your listing was rejected", email: true },
+  sold: { type: "listing-sold", title: "Your listing was marked as sold", email: false },
+};
+
+/**
+ * Moderation workflow:
+ *  - moderator/admin: may set any status (approve, reject with reason, mark sold)
+ *  - owner: may only mark an active listing as sold
+ */
 const updateCarStatus = async (req, res) => {
-  try {
-    const { status } = req.body;
-    const allowedStatuses = ["pending", "active", "sold", "rejected"];
+  const { status, reason } = req.body;
+  const car = await loadCarOr404(req.params.id);
+  const isOwner = car.owner.toString() === req.userId;
+  const previous = car.status;
 
-    if (!status || !allowedStatuses.includes(status)) {
-      return res.status(400).json({
-        status: "fail",
-        message: "A valid status is required",
-        data: null,
-      });
-    }
-
-    const car = await Car.findById(req.params.id);
-
-    if (!car) {
-      return res.status(404).json({
-        status: "fail",
-        message: "Car not found",
-        data: null,
-      });
-    }
-
-    const isOwner = car.owner.toString() === req.userId;
-    const isAdmin = req.userRole === "admin";
-
-    if (isAdmin) {
-      car.status = status;
-    } else if (isOwner && car.status === "active" && status === "sold") {
-      car.status = "sold";
-    } else {
-      return res.status(403).json({
-        status: "fail",
-        message: "You do not have permission to make this status change",
-        data: null,
-      });
-    }
-
-    await car.save();
-
-    res.status(200).json({
-      status: "success",
-      message: "Car status updated successfully",
-      data: car,
-    });
-  } catch (error) {
-    res.status(400).json({
-      status: "fail",
-      message: error.message,
-      data: null,
-    });
+  if (isStaff(req)) {
+    car.status = status;
+    car.moderatedBy = req.userId;
+    car.moderatedAt = new Date();
+    car.rejectionReason = status === "rejected" ? reason || "Does not meet listing guidelines" : undefined;
+  } else if (isOwner && car.status === "active" && status === "sold") {
+    car.status = "sold";
+  } else {
+    throw new AppError("You do not have permission to make this status change", 403);
   }
+  if (status === "sold") car.soldAt = new Date();
+
+  await car.save();
+
+  if (isStaff(req) && previous !== status) {
+    await audit(req, `car.status.${status}`, "Car", car._id, { from: previous, reason: car.rejectionReason });
+    const n = STATUS_NOTIFICATIONS[status];
+    if (n && !isOwner) {
+      await notify(car.owner, {
+        ...n,
+        body:
+          status === "rejected"
+            ? `"${car.title}" was rejected: ${car.rejectionReason}`
+            : `"${car.title}" status changed to ${status}.`,
+        link: `/cars/${car._id}`,
+      });
+    }
+  }
+
+  respond(res, 200, "Car status updated successfully", car);
 };
 
+/** Deletes a car and everything that references it (manual cascade in MongoDB). */
 const deleteCar = async (req, res) => {
-  try {
-    const car = await Car.findById(req.params.id);
+  const car = await loadCarOr404(req.params.id);
+  const isOwner = car.owner.toString() === req.userId;
+  if (!isOwner && !isStaff(req)) throw new AppError("You do not have permission to delete this car", 403);
 
-    if (!car) {
-      return res.status(404).json({
-        status: "fail",
-        message: "Car not found",
-        data: null,
-      });
-    }
+  const conversations = await Conversation.find({ car: car._id }).select("_id").lean();
+  await Promise.all([
+    Car.deleteOne({ _id: car._id }),
+    Report.deleteMany({ car: car._id }),
+    Review.deleteMany({ car: car._id }),
+    Message.deleteMany({ conversation: { $in: conversations.map((c) => c._id) } }),
+    Conversation.deleteMany({ car: car._id }),
+    User.updateMany({ favoriteCars: car._id }, { $pull: { favoriteCars: car._id } }),
+  ]);
+  await deleteImages(car.images, "cars");
 
-    const isOwner = car.owner.toString() === req.userId;
-    const isAdmin = req.userRole === "admin";
+  if (!isOwner) await audit(req, "car.delete", "Car", car._id, { title: car.title });
 
-    if (!isOwner && !isAdmin) {
-      return res.status(403).json({
-        status: "fail",
-        message: "You do not have permission to delete this car",
-        data: null,
-      });
-    }
-
-    deleteImages(car.images);
-
-    await Car.findByIdAndDelete(req.params.id);
-
-    res.status(200).json({
-      status: "success",
-      message: "Car deleted successfully",
-      data: null,
-    });
-  } catch (error) {
-    res.status(400).json({
-      status: "fail",
-      message: error.message,
-      data: null,
-    });
-  }
+  respond(res, 200, "Car deleted successfully");
 };
 
 module.exports = {

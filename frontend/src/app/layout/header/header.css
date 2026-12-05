@@ -1,50 +1,118 @@
 .site-header {
   background: var(--primary);
   color: #fff;
+  position: relative;
+  z-index: 100;
 }
 
 .header-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 64px;
+  min-height: 64px;
+  gap: 1rem;
 }
 
 .brand {
   font-size: 1.3rem;
   font-weight: 800;
   color: #fff;
+  margin-right: auto;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  order: 2;
 }
 
 .nav {
   display: flex;
   align-items: center;
-  gap: 1.5rem;
+  gap: 1.25rem;
+  font-weight: 600;
+  order: 1;
+}
+
+.nav a,
+.nav-button {
+  color: #fff;
+  font-size: 0.95rem;
   font-weight: 600;
 }
 
-.nav a {
-  color: rgba(255, 255, 255, 0.92);
-  font-size: 0.95rem;
+.nav-button {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  padding: 0;
 }
 
-.nav a:hover {
-  color: #fff;
+.nav a:hover,
+.nav-button:hover {
+  text-decoration: underline;
 }
 
 .nav a.active {
-  color: #fff;
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
 .nav a.nav-highlight {
-  font-weight: 700;
+  background: #fff;
+  color: var(--primary-dark);
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--radius);
 }
 
-@media (max-width: 700px) {
+.menu-toggle {
+  display: none;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  color: #fff;
+  border-radius: 6px;
+  font-size: 1.15rem;
+  width: 40px;
+  height: 40px;
+  cursor: pointer;
+}
+
+/* Tablet & mobile: collapsible navigation */
+@media (max-width: 900px) {
+  .menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
   .nav {
-    gap: 0.9rem;
-    font-size: 0.85rem;
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    background: var(--primary-dark);
+    padding: 0.5rem 0;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+  }
+
+  .nav.open {
+    display: flex;
+  }
+
+  .nav a,
+  .nav-button {
+    padding: 0.85rem 1.5rem;
+    text-align: left;
+  }
+
+  .nav a.nav-highlight {
+    margin: 0.5rem 1.5rem;
+    text-align: center;
   }
 }

@@ -1,29 +1,30 @@
 const express = require("express");
-const {
-  addFavorite,
-  getFavorites,
-  removeFavorite,
-  getMe,
-  updateMe,
-  getAllUsers,
-  deleteUser,
-} = require("../controllers/user-controllers");
-const authenticateMiddleware = require("../middleware/authenticate-middleware");
-const authorizeMiddleware = require("../middleware/authorize-middleware");
-const { uploadUserImage } = require("../middleware/multer-middleware");
+const c = require("../controllers/user-controllers");
+const { getSellerReviews } = require("../controllers/review-controllers");
+const authenticate = require("../middleware/authenticate-middleware");
+const authorize = require("../middleware/authorize-middleware");
+const { uploadUserImage } = require("../middleware/upload-middleware");
+const sanitize = require("../middleware/sanitize-middleware");
+const v = require("../middleware/validators");
 
 const router = express.Router();
 
-router.use(authenticateMiddleware);
+// public
+router.get("/:sellerId/reviews", v.objectId("sellerId"), getSellerReviews);
 
-router.get("/me", getMe);
-router.patch("/me", uploadUserImage, updateMe);
+router.use(authenticate);
 
-router.post("/favorites", addFavorite);
-router.get("/favorites", getFavorites);
-router.delete("/favorites/:carId", removeFavorite);
+router.get("/me", c.getMe);
+router.patch("/me", uploadUserImage, sanitize, v.profile, c.updateMe);
 
-router.get("/", authorizeMiddleware("admin"), getAllUsers);
-router.delete("/:id", authorizeMiddleware("admin"), deleteUser);
+router.post("/favorites", v.favorite, c.addFavorite);
+router.get("/favorites", c.getFavorites);
+router.delete("/favorites/:carId", v.objectId("carId"), c.removeFavorite);
+
+// admin only
+router.get("/", authorize("admin"), v.listQuery, c.getAllUsers);
+router.patch("/:id/role", authorize("admin"), v.role, c.updateUserRole);
+router.patch("/:id/active", authorize("admin"), v.active, c.setUserActive);
+router.delete("/:id", authorize("admin"), v.idParam, c.deleteUser);
 
 module.exports = router;

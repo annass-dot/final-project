@@ -1,0 +1,92 @@
+<h1 class="page-heading">Messages</h1>
+
+<div class="chat-shell card" [class.thread-open]="!!conversationId()">
+  <section class="conv-list" aria-label="Conversations">
+    @if (loadingList()) {
+      <p class="text-muted pad">Loading…</p>
+    } @else if (conversations().length === 0) {
+      <div class="empty-state">
+        No conversations yet.<br />
+        Open a car listing and press <strong>Chat with seller</strong>.
+      </div>
+    } @else {
+      <ul>
+        @for (c of conversations(); track c._id) {
+          <li>
+            <a
+              [routerLink]="['/dashboard/messages', c._id]"
+              class="conv"
+              [class.active]="c._id === conversationId()"
+              [attr.aria-current]="c._id === conversationId() ? 'page' : null"
+            >
+              <span class="conv-thumb" aria-hidden="true">
+                @if (carImageUrl(c.car?.images?.[0]); as img) {
+                  <img [src]="img" alt="" />
+                } @else {
+                  🚗
+                }
+              </span>
+              <span class="conv-text">
+                <span class="conv-name">{{ other(c).firstName }} {{ other(c).lastName }}</span>
+                <span class="conv-car">{{ c.car?.brand }} {{ c.car?.model }}</span>
+                <span class="conv-last">{{ c.lastMessage?.body || 'No messages yet' }}</span>
+              </span>
+              @if (c.unread) {
+                <span class="unread" [attr.aria-label]="c.unread + ' unread'">{{ c.unread }}</span>
+              }
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <section class="thread-pane" aria-label="Conversation">
+    @if (!conversationId()) {
+      <div class="empty-state">Select a conversation.</div>
+    } @else {
+      @if (active(); as c) {
+        <header class="thread-head">
+          <a routerLink="/dashboard/messages" class="back" aria-label="Back to conversations">‹</a>
+          <div>
+            <strong>{{ other(c).firstName }} {{ other(c).lastName }}</strong>
+            <a [routerLink]="['/cars', c.car._id]" class="thread-car">
+              {{ c.car.brand }} {{ c.car.model }} · {{ c.car.price | number }} EGP
+            </a>
+          </div>
+        </header>
+      }
+
+      <div class="thread" #thread role="log" aria-live="polite" aria-relevant="additions">
+        @if (loadingThread()) {
+          <p class="text-muted pad">Loading messages…</p>
+        }
+        @for (m of messages(); track m._id) {
+          <div class="bubble" [class.mine]="m.sender === me()">
+            <span class="sr-only">{{ m.sender === me() ? 'You' : 'They' }} said:</span>
+            <p>{{ m.body }}</p>
+            <time [attr.datetime]="m.createdAt">{{ m.createdAt | date: 'MMM d, h:mm a' }}</time>
+          </div>
+        }
+        @if (otherTyping()) {
+          <p class="typing text-muted">typing…</p>
+        }
+      </div>
+
+      <form class="composer" (ngSubmit)="send()">
+        <label for="draft" class="sr-only">Message</label>
+        <textarea
+          id="draft"
+          name="draft"
+          rows="2"
+          maxlength="2000"
+          [(ngModel)]="draft"
+          (input)="onDraftInput()"
+          (keydown)="onKeydown($event)"
+          placeholder="Write a message… (Enter to send, Shift+Enter for a new line)"
+        ></textarea>
+        <button type="submit" class="btn btn-primary" [disabled]="sending() || !draft.trim()">Send</button>
+      </form>
+    }
+  </section>
+</div>

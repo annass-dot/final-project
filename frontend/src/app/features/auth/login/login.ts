@@ -40,10 +40,8 @@ export class Login {
         const redirectTo = this.route.snapshot.queryParamMap.get('redirectTo');
         if (redirectTo) {
           this.router.navigateByUrl(redirectTo);
-        } else if (res.data.user.role === 'admin') {
-          this.router.navigate(['/dashboard/admin']);
         } else {
-          this.router.navigate(['/']);
+          this.router.navigateByUrl(this.auth.homeFor(res.data.user.role));
         }
       },
       error: (err) => {

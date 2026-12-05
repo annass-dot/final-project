@@ -1,127 +1,80 @@
-import { Component, inject, signal } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
-import { form, FormField } from '@angular/forms/signals';
-import { forkJoin } from 'rxjs';
-import { CarService } from '../../../core/services/car.service';
-import { UserService } from '../../../core/services/user.service';
-import { ReportService } from '../../../core/services/report.service';
-import { Car, CarStatus } from '../../../core/models/car.model';
-import { User } from '../../../core/models/user.model';
-import { StatusBadge } from '../../../shared/status-badge/status-badge';
+import { Component, computed, inject, signal } from '@angular/core';
+import { DecimalPipe, TitleCasePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
+import { AdminService } from '../../../core/services/admin.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { ChartPoint, DashboardStats } from '../../../core/models/social.model';
+import { ChartComponent } from '../../../shared/chart/chart';
 
-/**
- * Filter bar built with Angular's Signal Forms (@angular/forms/signals) instead of
- * Reactive/Template-driven forms: the model is a plain writable signal, `form()` wraps
- * it in a FieldTree, and `[formField]` two-way binds each control directly to a field.
- */
-interface CarFilters {
-  search: string;
-  status: string;
-}
-
+/** Analytics overview for moderators and admins, driven by server-side aggregations. */
 @Component({
   selector: 'app-admin-dashboard',
-  imports: [FormField, DecimalPipe, StatusBadge],
+  imports: [ChartComponent, DecimalPipe, TitleCasePipe, RouterLink],
   templateUrl: './admin-dashboard.html',
   styleUrl: './admin-dashboard.css',
 })
 export class AdminDashboard {
-  private carService = inject(CarService);
-  private userService = inject(UserService);
-  private reportService = inject(ReportService);
+  private admin = inject(AdminService);
+  private toast = inject(ToastService);
+  auth = inject(AuthService);
 
-  totalUsers = signal(0);
-  activeListings = signal(0);
-  soldToday = signal(0);
-  pendingReports = signal(0);
-
-  cars = signal<Car[]>([]);
+  stats = signal<DashboardStats | null>(null);
   loading = signal(true);
-  actingId = signal<string | null>(null);
+  error = signal<string | null>(null);
+  sendingReport = signal(false);
 
-  filtersModel = signal<CarFilters>({ search: '', status: 'all' });
-  filters = form(this.filtersModel);
+  /** Chart inputs are derived once per stats load (stable references = no re-render loops). */
+  charts = computed(() => {
+    const s = this.stats();
+    if (!s) return null;
+    const cap = (l: string) => l.charAt(0).toUpperCase() + l.slice(1);
+    const single = (points: ChartPoint[], label: string) => ({
+      labels: points.map((p) => cap(p.label)),
+      series: [{ label, data: points.map((p) => p.value) }],
+    });
+    return {
+      monthly: {
+        labels: s.listingsPerMonth.map((r) => r.month),
+        series: [
+          { label: 'Listed', data: s.listingsPerMonth.map((r) => r.listed) },
+          { label: 'Sold', data: s.listingsPerMonth.map((r) => r.sold) },
+        ],
+      },
+      status: single(s.listingsByStatus, 'Listings'),
+      brand: single(s.listingsByBrand, 'Listings'),
+      category: single(s.avgPriceByCategory, 'Average price'),
+      city: single(s.listingsByCity, 'Listings'),
+    };
+  });
 
   constructor() {
-    this.loadStats();
-    this.loadCars();
+    this.load();
   }
 
-  ownerName(car: Car): string {
-    const owner = car.owner;
-    if (owner && typeof owner === 'object') {
-      const u = owner as User;
-      return `${u.firstName} ${u.lastName.charAt(0)}.`;
-    }
-    return '—';
-  }
-
-  private loadStats(): void {
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
-
-    forkJoin({
-      users: this.userService.getAllUsers(),
-      active: this.carService.getCars({ status: 'active', limit: 1 }),
-      sold: this.carService.getCars({
-        status: 'sold',
-        'updatedAt[gte]': startOfDay.toISOString(),
-        limit: 1,
-      }),
-      reports: this.reportService.getAllReports('pending'),
-    }).subscribe((res) => {
-      this.totalUsers.set(res.users.data.length);
-      this.activeListings.set(res.active.data.pagination.total);
-      this.soldToday.set(res.sold.data.pagination.total);
-      this.pendingReports.set(res.reports.data.length);
-    });
-  }
-
-  loadCars(): void {
+  load(): void {
     this.loading.set(true);
-    const { search, status } = this.filtersModel();
-    const params: Record<string, string | number> = { sort: '-createdAt', limit: 50 };
-    if (search) params['title'] = search;
-    if (status !== 'all') params['status'] = status;
-
-    this.carService.getCars(params).subscribe({
+    this.error.set(null);
+    this.admin.getStats().subscribe({
       next: (res) => {
-        this.cars.set(res.data.cars);
+        this.stats.set(res.data);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
-    });
-  }
-
-  /** Lets the admin set a listing to any status directly (Pending/Active/Sold/Rejected). */
-  changeStatus(car: Car, status: string): void {
-    if (status === car.status) return;
-
-    this.actingId.set(car._id);
-    this.carService.updateStatus(car._id, status as CarStatus).subscribe({
-      next: () => {
-        this.actingId.set(null);
-        this.loadCars();
-        this.loadStats();
-      },
-      error: () => {
-        this.actingId.set(null);
-        this.loadCars(); // reset the dropdown back to the real status on failure
+      error: (err) => {
+        this.error.set(err.error?.message || 'Could not load statistics.');
+        this.loading.set(false);
       },
     });
   }
 
-  remove(car: Car): void {
-    if (!confirm(`Remove "${car.brand} ${car.model} ${car.year}"? This cannot be undone.`)) return;
-
-    this.actingId.set(car._id);
-    this.carService.deleteCar(car._id).subscribe({
-      next: () => {
-        this.actingId.set(null);
-        this.loadCars();
-        this.loadStats();
+  emailReport(): void {
+    this.sendingReport.set(true);
+    this.admin.requestPlatformReport().subscribe({
+      next: (res) => {
+        this.sendingReport.set(false);
+        this.toast.success(res.message);
       },
-      error: () => this.actingId.set(null),
+      error: () => this.sendingReport.set(false),
     });
   }
 }

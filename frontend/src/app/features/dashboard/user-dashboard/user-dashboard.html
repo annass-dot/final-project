@@ -56,7 +56,12 @@
             <td>{{ car.brand }} {{ car.model }} {{ car.year }}</td>
             <td>{{ car.price | number }} EGP</td>
             <td>{{ car.views }}</td>
-            <td><app-status-badge [status]="car.status" /></td>
+            <td>
+              <app-status-badge [status]="car.status" />
+              @if (car.status === 'rejected' && car.rejectionReason) {
+                <div class="field-error">{{ car.rejectionReason }}</div>
+              }
+            </td>
             <td>
               <div class="flex-gap">
                 <a [routerLink]="['/cars', car._id]" class="btn btn-secondary btn-sm">View</a>

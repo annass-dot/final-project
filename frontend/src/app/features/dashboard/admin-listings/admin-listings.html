@@ -1,0 +1,137 @@
+<h1 class="page-heading">Listings moderation</h1>
+
+<form class="filter-bar card" [formGroup]="filters" role="search" aria-label="Filter listings" (ngSubmit)="load(1)">
+  <div class="field grow">
+    <label for="f-q">Search</label>
+    <input id="f-q" type="text" formControlName="q" placeholder="Title, brand or model" />
+  </div>
+  <div class="field">
+    <label for="f-status">Status</label>
+    <select id="f-status" formControlName="status">
+      <option value="all">All</option>
+      <option value="pending">Pending</option>
+      <option value="active">Active</option>
+      <option value="sold">Sold</option>
+      <option value="rejected">Rejected</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-city">City</label>
+    <select id="f-city" formControlName="city">
+      <option value="">Any</option>
+      @for (c of cities; track c) {
+        <option [value]="c">{{ c }}</option>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-min">Min price</label>
+    <input id="f-min" type="number" min="0" formControlName="minPrice" inputmode="numeric" />
+  </div>
+  <div class="field">
+    <label for="f-max">Max price</label>
+    <input id="f-max" type="number" min="0" formControlName="maxPrice" inputmode="numeric" />
+  </div>
+  <div class="field">
+    <label for="f-sort">Sort</label>
+    <select id="f-sort" formControlName="sort">
+      <option value="-createdAt">Newest</option>
+      <option value="createdAt">Oldest</option>
+      <option value="-price">Price high → low</option>
+      <option value="price">Price low → high</option>
+      <option value="-views">Most viewed</option>
+    </select>
+  </div>
+  <div class="field actions">
+    <button type="button" class="btn btn-secondary" (click)="resetFilters()">Reset</button>
+  </div>
+</form>
+
+<p class="text-muted result-count" aria-live="polite">
+  {{ loading() ? 'Loading…' : pagination().total + ' listing(s) found' }}
+</p>
+
+@if (!loading() && cars().length === 0) {
+  <div class="empty-state">No listings match these filters.</div>
+} @else {
+  <div class="table-wrap" [class.loading]="loading()">
+    <table class="data-table">
+      <caption class="sr-only">Listings</caption>
+      <thead>
+        <tr>
+          <th scope="col">Car</th>
+          <th scope="col">Seller</th>
+          <th scope="col">City</th>
+          <th scope="col">Price</th>
+          <th scope="col">Listed</th>
+          <th scope="col">Status</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (car of cars(); track car._id) {
+          <tr>
+            <td>
+              <a [routerLink]="['/cars', car._id]" class="car-link">{{ car.brand }} {{ car.model }} {{ car.year }}</a>
+            </td>
+            <td>{{ ownerName(car) }}</td>
+            <td>{{ car.city }}</td>
+            <td>{{ car.price | number }} EGP</td>
+            <td>{{ car.createdAt | date: 'MMM d' }}</td>
+            <td><app-status-badge [status]="car.status" /></td>
+            <td>
+              <div class="flex-gap">
+                @if (car.status === 'pending' || car.status === 'rejected') {
+                  <button type="button" class="btn btn-primary btn-sm" [disabled]="actingId() === car._id" (click)="setStatus(car, 'active')">
+                    Approve
+                  </button>
+                }
+                @if (car.status === 'pending' || car.status === 'active') {
+                  <button type="button" class="btn btn-outline btn-sm" [disabled]="actingId() === car._id" (click)="openReject(car)">
+                    Reject
+                  </button>
+                }
+                @if (car.status === 'active') {
+                  <button type="button" class="btn btn-secondary btn-sm" [disabled]="actingId() === car._id" (click)="setStatus(car, 'sold')">
+                    Mark sold
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="btn btn-danger btn-sm"
+                  [disabled]="actingId() === car._id"
+                  (click)="remove(car)"
+                  [attr.aria-label]="'Remove ' + car.title"
+                >
+                  Remove
+                </button>
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-pagination [pagination]="pagination()" (pageChange)="load($event)" />
+}
+
+@if (rejecting(); as car) {
+  <div class="modal-backdrop" (click)="rejecting.set(null)">
+    <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="reject-title" (click)="$event.stopPropagation()">
+      <h2 id="reject-title">Reject "{{ car.title }}"</h2>
+      <label for="reject-reason">Reason shown to the seller</label>
+      <textarea
+        id="reject-reason"
+        rows="3"
+        maxlength="300"
+        [value]="rejectReason()"
+        (input)="rejectReason.set($any($event.target).value)"
+        placeholder="e.g. Photos are missing or do not match the car"
+      ></textarea>
+      <div class="flex-gap mt-2">
+        <button type="button" class="btn btn-primary" [disabled]="actingId() === car._id" (click)="confirmReject()">Reject listing</button>
+        <button type="button" class="btn btn-secondary" (click)="rejecting.set(null)">Cancel</button>
+      </div>
+    </div>
+  </div>
+}

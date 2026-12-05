@@ -43,6 +43,9 @@ export interface Car {
   color?: string;
   city: string;
   status: CarStatus;
+  rejectionReason?: string;
+  soldAt?: string;
+  sellerRating?: { average: number; count: number };
   rating?: number;
   views: number;
   inquiries: number;

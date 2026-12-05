@@ -37,8 +37,8 @@ export class CarService {
     return this.http.patch<ApiResponse<Car>>(`${this.apiUrl}/${id}`, formData);
   }
 
-  updateStatus(id: string, status: CarStatus): Observable<ApiResponse<Car>> {
-    return this.http.patch<ApiResponse<Car>>(`${this.apiUrl}/${id}/status`, { status });
+  updateStatus(id: string, status: CarStatus, reason?: string): Observable<ApiResponse<Car>> {
+    return this.http.patch<ApiResponse<Car>>(`${this.apiUrl}/${id}/status`, reason ? { status, reason } : { status });
   }
 
   deleteCar(id: string): Observable<ApiResponse<null>> {

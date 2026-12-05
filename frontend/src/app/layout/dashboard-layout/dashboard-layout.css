@@ -5,7 +5,18 @@
 
 .dashboard-main {
   flex: 1;
+  min-width: 0;
   padding: 2rem;
-  max-width: 100%;
-  overflow-x: auto;
+}
+
+@media (max-width: 900px) {
+  .dashboard-main {
+    padding: 1.25rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .dashboard-main {
+    padding: 1rem 1rem 5rem; /* room for the bottom navigation bar */
+  }
 }
