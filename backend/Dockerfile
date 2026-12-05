@@ -1,6 +1,6 @@
 # SiarHub API container image.
-# Used by Hugging Face Spaces (Docker SDK), and works on any container host
-# (Render, Railway, Fly.io, Azure, a VPS...).
+# Deployed on Railway; works on any container host
+# (Render, Fly.io, Azure, a VPS...).
 FROM node:22-slim
 
 WORKDIR /app
@@ -11,12 +11,12 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 COPY . .
 
-# Hugging Face Spaces routes HTTPS traffic to port 7860
+# the platform routes HTTPS traffic to this port (Railway: set PORT=7860)
 ENV NODE_ENV=production \
     PORT=7860
 EXPOSE 7860
 
-# the official node image ships a non-root "node" user (uid 1000), as Spaces requires
+# run as the non-root "node" user that ships with the official image
 USER node
 
 # apply pending database migrations, then start the API

@@ -26,7 +26,7 @@ Buying a used car online in Egypt usually means classified ads with no verificat
 | Database | MongoDB Atlas + Mongoose 8 | Document model fits listings with variable specs. Aggregation pipelines power the dashboard |
 | Media | Cloudinary | CDN delivery, on-the-fly resizing. Container disks on PaaS hosts are ephemeral |
 | Jobs | In-process queue + node-cron | Retries with exponential backoff. Fits a single-instance deployment and can be swapped for BullMQ/Redis behind the same `enqueue()` API |
-| Hosting | Hugging Face Spaces (API, Docker), Vercel (SPA), Atlas (DB) | Free tiers without a credit card, automatic HTTPS. The API ships as a Docker image, so it can move to any container host |
+| Hosting | Railway (API, Docker), Vercel (SPA), Atlas (DB) | No credit card needed, automatic HTTPS. The API ships as a Docker image, so it can move to any container host |
 | CI/CD | GitHub Actions | Tests, build, audit and secret scan gate every deploy |
 
 The architecture diagram is in the [README](../README.md#architecture). The backend follows a layered structure:
@@ -90,14 +90,14 @@ Every test file starts its own in-memory MongoDB, so tests are isolated and neve
 
 ## 8. Deployment & DevOps
 
-`push → GitHub Actions: backend tests ‖ frontend tests + build ‖ secret scan → (main only) push backend/ to the Hugging Face Space (Docker rebuild) + Vercel deploy hook → poll /api/health → smoke-test SPA and proxied API`.
+`push → GitHub Actions: backend tests ‖ frontend tests + build ‖ secret scan → (main only) Railway rebuilds the Docker image once CI passes ("Wait for CI") + Vercel deploy hook → poll /api/health → smoke-test SPA and proxied API`.
 
 The pipeline polls `/api/health` (which pings MongoDB and returns 503 when it is unreachable) before declaring a deploy successful. The container runs pending migrations at start-up, so schema changes ship with the code. Graceful shutdown on `SIGTERM` lets in-flight requests finish during redeploys.
 
 ## 9. Limitations & future work
 
 * The in-process job queue and Socket.IO assume one API instance. Scaling out needs Redis (BullMQ and the Socket.IO Redis adapter).
-* The free Hugging Face Space sleeps after 48 h without traffic (first request then takes about a minute).
+* Railway's free trial is limited (30 days or $5 of usage); a long-term deployment needs a paid plan or another container host (the Dockerfile is portable).
 * Planned features: saved searches with e-mail alerts, offer/negotiation flow, payment escrow integration, i18n (Arabic RTL), E2E tests with Playwright.
 
 ## 10. Individual contributions
