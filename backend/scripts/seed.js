@@ -7,7 +7,8 @@
  * Demo credentials (documented in README.md):
  *   admin@siarhub.com     / Admin@12345
  *   moderator@siarhub.com / Moder@12345
- *   user@siarhub.com      / User@12345
+ *   user@siarhub.com      / User@12345   (seller)
+ *   buyer@siarhub.com     / Buyer@12345  (buyer)
  */
 require("dotenv").config();
 const mongoose = require("mongoose");
@@ -32,6 +33,7 @@ const DEMO_USERS = [
   { firstName: "Amira", lastName: "Hassan", email: "admin@siarhub.com", password: "Admin@12345", role: "admin", phone: "01000000001" },
   { firstName: "Omar", lastName: "Fathy", email: "moderator@siarhub.com", password: "Moder@12345", role: "moderator", phone: "01000000002" },
   { firstName: "Youssef", lastName: "Mahmoud", email: "user@siarhub.com", password: "User@12345", role: "user", phone: "01000000003" },
+  { firstName: "Mariam", lastName: "Adel", email: "buyer@siarhub.com", password: "Buyer@12345", role: "user", phone: "01000000004" },
 ];
 
 const FIRST = ["Ahmed", "Mohamed", "Mona", "Sara", "Karim", "Nour", "Hana", "Tarek", "Laila", "Mostafa", "Salma", "Ali"];
@@ -113,7 +115,8 @@ const run = async () => {
       })
     );
   }
-  const [admin, moderator, demoUser] = users;
+  // demoUser sells cars; demoBuyer is a second normal account that chats with and reviews demoUser
+  const [admin, moderator, demoUser, demoBuyer] = users;
   const sellers = users.filter((u) => u.role === "user");
   console.log(`Created ${users.length} users`);
 
@@ -125,7 +128,17 @@ const run = async () => {
     const age = new Date().getFullYear() - year;
     const condition = age === 0 ? "new" : age < 3 && rand() > 0.5 ? "certified-pre-owned" : "used";
     const roll = rand();
-    const status = roll < 0.55 ? "active" : roll < 0.75 ? "sold" : roll < 0.9 ? "pending" : "rejected";
+    // the demo seller's 4 listings cover every state a reviewer may want to see
+    const status =
+      i < 4
+        ? ["active", "active", "pending", "sold"][i]
+        : roll < 0.55
+          ? "active"
+          : roll < 0.75
+            ? "sold"
+            : roll < 0.9
+              ? "pending"
+              : "rejected";
     carDocs.push({
       title: `${brand} ${model} ${year} - ${condition === "new" ? "Zero km" : "Well maintained"}`,
       owner: (i < 4 ? demoUser : pick(sellers))._id,
@@ -174,7 +187,10 @@ const run = async () => {
   // ---- conversations, messages, reviews ----
   let convCount = 0;
   for (const car of published.slice(0, 14)) {
-    const buyer = pick(sellers.filter((s) => !s._id.equals(car.owner)));
+    // the demo buyer is the one asking about the demo seller's cars, so both accounts have a chat
+    const buyer = car.owner.equals(demoUser._id)
+      ? demoBuyer
+      : pick(sellers.filter((s) => !s._id.equals(car.owner)));
     const conv = await Conversation.create({ car: car._id, buyer: buyer._id, seller: car.owner, participants: [buyer._id, car.owner] });
     const lines = [
       [buyer._id, `Hi, is the ${car.brand} ${car.model} still available?`],

@@ -21,7 +21,8 @@ SiarHub is a full-stack, multi-user marketplace where people list new and used c
 |---|---|---|---|
 | **Admin** | `admin@siarhub.com` | `Admin@12345` | Everything a moderator can do, plus manage users and roles, suspend accounts, view the audit log, and e-mail the platform report |
 | **Moderator (staff)** | `moderator@siarhub.com` | `Moder@12345` | Approve/reject listings, handle reports, view analytics |
-| **User** | `user@siarhub.com` | `User@12345` | List cars (pending review), chat with sellers, save cars, review sellers, report listings |
+| **User (seller)** | `user@siarhub.com` | `User@12345` | Has several listings (active, pending, sold); list cars, chat with buyers, save cars, review sellers, report listings |
+| **User (buyer)** | `buyer@siarhub.com` | `Buyer@12345` | Second normal account, already chatting with the seller above; any user can both buy and sell |
 
 These accounts are created by `npm run seed` together with 60+ realistic listings, conversations, reviews and reports.
 
