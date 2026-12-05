@@ -7,8 +7,8 @@
  * Demo credentials (documented in README.md):
  *   admin@siarhub.com     / Admin@12345
  *   moderator@siarhub.com / Moder@12345
- *   user@siarhub.com      / User@12345   (seller)
- *   buyer@siarhub.com     / Buyer@12345  (buyer)
+ *   user@siarhub.com      / User@12345   (user 1: buys and sells)
+ *   buyer@siarhub.com     / Buyer@12345  (user 2: buys and sells)
  */
 require("dotenv").config();
 const mongoose = require("mongoose");
@@ -115,8 +115,9 @@ const run = async () => {
       })
     );
   }
-  // demoUser sells cars; demoBuyer is a second normal account that chats with and reviews demoUser
+  // two normal demo accounts; each one sells cars AND is a buyer of the other's cars
   const [admin, moderator, demoUser, demoBuyer] = users;
+  const demoPair = [demoUser, demoBuyer];
   const sellers = users.filter((u) => u.role === "user");
   console.log(`Created ${users.length} users`);
 
@@ -128,10 +129,10 @@ const run = async () => {
     const age = new Date().getFullYear() - year;
     const condition = age === 0 ? "new" : age < 3 && rand() > 0.5 ? "certified-pre-owned" : "used";
     const roll = rand();
-    // the demo seller's 4 listings cover every state a reviewer may want to see
+    // each demo account gets 4 listings covering every state a reviewer may want to see
     const status =
-      i < 4
-        ? ["active", "active", "pending", "sold"][i]
+      i < 8
+        ? ["active", "active", "pending", "sold"][i % 4]
         : roll < 0.55
           ? "active"
           : roll < 0.75
@@ -141,7 +142,7 @@ const run = async () => {
               : "rejected";
     carDocs.push({
       title: `${brand} ${model} ${year} - ${condition === "new" ? "Zero km" : "Well maintained"}`,
-      owner: (i < 4 ? demoUser : pick(sellers))._id,
+      owner: (i < 4 ? demoUser : i < 8 ? demoBuyer : pick(sellers))._id,
       brand,
       model,
       year,
@@ -187,9 +188,11 @@ const run = async () => {
   // ---- conversations, messages, reviews ----
   let convCount = 0;
   for (const car of published.slice(0, 14)) {
-    // the demo buyer is the one asking about the demo seller's cars, so both accounts have a chat
-    const buyer = car.owner.equals(demoUser._id)
-      ? demoBuyer
+    // the two demo accounts ask about each other's cars: each is a seller in some chats
+    // and a buyer in others
+    const pairOwner = demoPair.find((u) => car.owner.equals(u._id));
+    const buyer = pairOwner
+      ? demoPair.find((u) => u !== pairOwner)
       : pick(sellers.filter((s) => !s._id.equals(car.owner)));
     const conv = await Conversation.create({ car: car._id, buyer: buyer._id, seller: car.owner, participants: [buyer._id, car.owner] });
     const lines = [

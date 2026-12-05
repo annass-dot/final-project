@@ -73,7 +73,7 @@ With `backend/.env` pointing at Atlas (`DB_NAME=siarhub`):
 cd backend
 npm run migrate && npm run seed
 ```
-Demo accounts: `admin@siarhub.com / Admin@12345`, `moderator@siarhub.com / Moder@12345`, `user@siarhub.com / User@12345` (seller), `buyer@siarhub.com / Buyer@12345` (buyer).
+Demo accounts: `admin@siarhub.com / Admin@12345`, `moderator@siarhub.com / Moder@12345`, `user@siarhub.com / User@12345` and `buyer@siarhub.com / Buyer@12345` (two normal users; each buys and sells).
 
 ## 7. Before the defense
 * Open `/api/health` before the demo, and check the Railway trial has credit left.
