@@ -6,7 +6,7 @@ services:
     runtime: node
     rootDir: backend
     plan: free
-    region: frankfurt
+    region: singapore # same region as the MongoDB Atlas cluster
     buildCommand: npm ci --omit=dev && npm run migrate
     startCommand: npm start
     healthCheckPath: /api/health
