@@ -1,6 +1,6 @@
 # SiarHub — Final Technical Report
 
-*Full-Stack Web Programming Capstone · Export this file to PDF for submission (e.g. VS Code "Markdown PDF" extension or `pandoc technical-report.md -o report.pdf`).*
+*Full-Stack Web Programming Capstone · Export this file to PDF for submission with `node docs/build-report-pdf.mjs` (writes docs/technical-report.pdf).*
 
 **Team:** *Name 1, Name 2, Name 3* · **Repository:** https://github.com/annass-dot/final-project · **Live:** *https://siarhub.vercel.app*
 
