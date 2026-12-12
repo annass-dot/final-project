@@ -1,5 +1,8 @@
-# Render Blueprint for the SiarHub API (https://render.com/docs/blueprint-spec)
-# Deploys are triggered by the GitHub Actions pipeline (deploy hook) after tests pass.
+# ALTERNATIVE / BACKUP host for the SiarHub API (https://render.com/docs/blueprint-spec).
+# Production runs on Railway (see README and .github/workflows/ci-cd.yml).
+# This blueprint is kept as a fallback in case the Railway trial expires: create a
+# Render Blueprint from this repo, fill in the sync:false env vars, then point
+# frontend/vercel.json and the API_URL GitHub variable at the Render URL.
 services:
   - type: web
     name: siarhub-api
