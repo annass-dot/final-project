@@ -71,4 +71,18 @@ describe('Register form', () => {
     form.setValue({ firstName: 'Sara', lastName: 'Ali', phone: '01012345678', email: 's@x.com', password: 'Password123' });
     expect(form.valid).toBe(true);
   });
+
+  it('accepts letters and digits from any keyboard layout, rejects passwords missing either', () => {
+    const fixture = TestBed.createComponent(Register);
+    const pw = fixture.componentInstance.form.controls.password;
+
+    for (const ok of ['zxmn1357', 'ئءةى1357', 'zxmn١٣٥٧']) {
+      pw.setValue(ok);
+      expect(pw.valid).toBe(true);
+    }
+    pw.setValue('12345678');
+    expect(pw.hasError('letter')).toBe(true);
+    pw.setValue('abcdefgh');
+    expect(pw.hasError('digit')).toBe(true);
+  });
 });

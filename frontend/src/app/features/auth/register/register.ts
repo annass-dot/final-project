@@ -1,5 +1,15 @@
 import { Component, inject, signal } from '@angular/core';
-import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
+import { ReactiveFormsModule, FormBuilder, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
+
+/** Mirrors the backend rule: at least one letter and one digit, in any script (Latin or Arabic). */
+export function passwordStrength(control: AbstractControl): ValidationErrors | null {
+  const v = String(control.value ?? '');
+  if (!v) return null;
+  const errors: ValidationErrors = {};
+  if (!/\p{L}/u.test(v)) errors['letter'] = true;
+  if (!/\p{Nd}/u.test(v)) errors['digit'] = true;
+  return Object.keys(errors).length ? errors : null;
+}
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 
@@ -24,7 +34,7 @@ export class Register {
     lastName: ['', [Validators.required, Validators.minLength(2)]],
     phone: ['', [Validators.pattern(/^[+]?[0-9]{7,15}$/)]],
     email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(8)]],
+    password: ['', [Validators.required, Validators.minLength(8), passwordStrength]],
   });
 
   onFileSelected(event: Event): void {

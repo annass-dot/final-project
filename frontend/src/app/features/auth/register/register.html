@@ -44,9 +44,9 @@
 
       <div class="form-group">
         <label for="password">Password</label>
-        <input id="password" type="password" formControlName="password" placeholder="At least 8 characters" />
+        <input id="password" type="password" formControlName="password" placeholder="At least 8 characters, a letter and a number" />
         @if (form.controls.password.touched && form.controls.password.invalid) {
-          <div class="field-error">Password must be at least 8 characters</div>
+          <div class="field-error">Password needs at least 8 characters, including a letter and a number</div>
         }
       </div>
 
