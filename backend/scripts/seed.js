@@ -32,9 +32,40 @@ const DEMO_USERS = [
   { firstName: "Amira", lastName: "Hassan", email: "admin@siarhub.com", password: "Admin@12345", role: "admin", phone: "01000000001" },
   { firstName: "Omar", lastName: "Fathy", email: "moderator@siarhub.com", password: "Moder@12345", role: "moderator", phone: "01000000002" },
   { firstName: "Youssef", lastName: "Mahmoud", email: "user@siarhub.com", password: "User@12345", role: "user", phone: "01000000003" },
+  { firstName: "Salma", lastName: "Nabil", email: "salma.nabil10@example.com", password: "Password123", role: "user", phone: "01000000004" },
 ];
 
-const FIRST = ["Ahmed", "Mohamed", "Mona", "Sara", "Karim", "Nour", "Hana", "Tarek", "Laila", "Mostafa", "Salma", "Ali"];
+// Demo listings are split between the two demo seller accounts so every ad
+// belongs to an account the presenters can sign in to.
+const CAR_COUNT = 20;
+
+// One freely-licensed (Wikimedia Commons) photo per catalogue model, so every
+// seeded listing has an image even without Cloudinary credentials.
+const WIKI = "https://thumb.wikimedia.org/wikipedia/commons/thumb/";
+const CAR_IMAGES = {
+  "Toyota|Corolla": WIKI + "f/fe/Toyota_Corolla_Hybrid_%28E210%29_IMG_4338.jpg/1280px-Toyota_Corolla_Hybrid_%28E210%29_IMG_4338.jpg",
+  "Toyota|Fortuner": WIKI + "6/66/2015_Toyota_Fortuner_%28New_Zealand%29.jpg/1280px-2015_Toyota_Fortuner_%28New_Zealand%29.jpg",
+  "Hyundai|Elantra": WIKI + "a/a4/2023_Hyundai_Elantra_Limited_in_Silver%2C_front_left%2C_04-04-2026.jpg/1280px-2023_Hyundai_Elantra_Limited_in_Silver%2C_front_left%2C_04-04-2026.jpg",
+  "Hyundai|Tucson": WIKI + "6/61/Hyundai_Tucson_1.6_T-GDI_PHEV_Prime_%28IV%29_%E2%80%93_f_05072025.jpg/1280px-Hyundai_Tucson_1.6_T-GDI_PHEV_Prime_%28IV%29_%E2%80%93_f_05072025.jpg",
+  "Kia|Cerato": WIKI + "a/a8/2019_Kia_Cerato_S_hatchback_front.jpg/1280px-2019_Kia_Cerato_S_hatchback_front.jpg",
+  "Kia|Sportage": WIKI + "5/5d/2025_Kia_Sportage_S_front_only.jpg/1280px-2025_Kia_Sportage_S_front_only.jpg",
+  "Nissan|Sunny": WIKI + "c/c5/NISSAN_Sunny_B13.jpg/1280px-NISSAN_Sunny_B13.jpg",
+  "Nissan|Qashqai": WIKI + "d/dc/2024_Nissan_Qashqai_e-Power_IMG_2187.jpg/1280px-2024_Nissan_Qashqai_e-Power_IMG_2187.jpg",
+  "Mercedes-Benz|C200": WIKI + "b/be/Mercedes-Benz_W206_IMG_6380.jpg/1280px-Mercedes-Benz_W206_IMG_6380.jpg",
+  "Mercedes-Benz|GLC 300": WIKI + "2/2c/Mercedes-Benz_X254_1X7A6343.jpg/1280px-Mercedes-Benz_X254_1X7A6343.jpg",
+  "BMW|320i": WIKI + "9/91/BMW_G20_%282022%29_IMG_7316_%282%29.jpg/1280px-BMW_G20_%282022%29_IMG_7316_%282%29.jpg",
+  "BMW|X5": WIKI + "f/f1/2019_BMW_X5_M50d_Automatic_3.0.jpg/1280px-2019_BMW_X5_M50d_Automatic_3.0.jpg",
+  "Chevrolet|Optra": WIKI + "b/bb/2005_Chevrolet_Optra_LS_Sedan_in_Melange_Beige%2C_Front_Right%2C_10-31-2022.jpg/1280px-2005_Chevrolet_Optra_LS_Sedan_in_Melange_Beige%2C_Front_Right%2C_10-31-2022.jpg",
+  "Renault|Logan": WIKI + "d/d4/Dacia_Logan_2023_Front_2_%28cropped%29.jpg/1280px-Dacia_Logan_2023_Front_2_%28cropped%29.jpg",
+  "Peugeot|3008": WIKI + "2/2e/Peugeot_e-3008_Automesse_Ludwigsburg_2024_IMG_1360.jpg/1280px-Peugeot_e-3008_Automesse_Ludwigsburg_2024_IMG_1360.jpg",
+  "Volkswagen|Golf": WIKI + "8/8a/2020_Volkswagen_Golf_Style_1.5_Front.jpg/1280px-2020_Volkswagen_Golf_Style_1.5_Front.jpg",
+  "Mitsubishi|L200": WIKI + "2/27/Mitsubishi_Triton_LC_2.4_GLS_2WD_Blade_Silver_Metallic_%28cropped%29.jpg/1280px-Mitsubishi_Triton_LC_2.4_GLS_2WD_Blade_Silver_Metallic_%28cropped%29.jpg",
+  "Ford|Mustang": WIKI + "9/9c/Ford_Mustang_VII_GT_Rutesheimer_Autoschau_2025_DSC_9234.jpg/1280px-Ford_Mustang_VII_GT_Rutesheimer_Autoschau_2025_DSC_9234.jpg",
+  "MINI|Cooper Convertible": WIKI + "c/c4/Mini_Hatch_%28J01%29_Ditzingen_Mobil_IMG_9772_%28cropped%29.jpg/1280px-Mini_Hatch_%28J01%29_Ditzingen_Mobil_IMG_9772_%28cropped%29.jpg",
+  "Honda|CBR500R": WIKI + "7/77/2023_Honda_CB500_Hornet.jpg/1280px-2023_Honda_CB500_Hornet.jpg",
+};
+
+const FIRST = ["Ahmed", "Mohamed", "Mona", "Sara", "Karim", "Nour", "Hana", "Tarek", "Laila", "Mostafa", "Yasmin", "Ali"];
 const LAST = ["Ibrahim", "Ali", "Saeed", "Mansour", "Kamel", "Ezzat", "Nabil", "Farouk", "Adel", "Shawky", "Ramadan", "Zaki"];
 
 // [brand, model, category, base price EGP]
@@ -113,13 +144,14 @@ const run = async () => {
       })
     );
   }
-  const [admin, moderator, demoUser] = users;
+  const [admin, moderator, demoUser, demoSeller] = users;
+  const otherDemo = (ownerId) => (demoUser._id.equals(ownerId) ? demoSeller : demoUser);
   const sellers = users.filter((u) => u.role === "user");
   console.log(`Created ${users.length} users`);
 
   // ---- cars spread over the last 6 months ----
   const carDocs = [];
-  for (let i = 0; i < 64; i++) {
+  for (let i = 0; i < CAR_COUNT; i++) {
     const [brand, model, category, base] = pick(CATALOG);
     const year = between(2012, new Date().getFullYear());
     const age = new Date().getFullYear() - year;
@@ -128,7 +160,7 @@ const run = async () => {
     const status = roll < 0.55 ? "active" : roll < 0.75 ? "sold" : roll < 0.9 ? "pending" : "rejected";
     carDocs.push({
       title: `${brand} ${model} ${year} - ${condition === "new" ? "Zero km" : "Well maintained"}`,
-      owner: (i < 4 ? demoUser : pick(sellers))._id,
+      owner: (i % 2 === 0 ? demoUser : demoSeller)._id,
       brand,
       model,
       year,
@@ -146,6 +178,7 @@ const run = async () => {
       moderatedBy: status !== "pending" ? moderator._id : undefined,
       views: between(10, 900),
       inquiries: between(0, 40),
+      images: [CAR_IMAGES[`${brand}|${model}`]].filter(Boolean),
     });
   }
   const cars = await Car.insertMany(carDocs);
@@ -173,8 +206,8 @@ const run = async () => {
 
   // ---- conversations, messages, reviews ----
   let convCount = 0;
-  for (const car of published.slice(0, 14)) {
-    const buyer = pick(sellers.filter((s) => !s._id.equals(car.owner)));
+  for (const car of published.slice(0, 6)) {
+    const buyer = otherDemo(car.owner);
     const conv = await Conversation.create({ car: car._id, buyer: buyer._id, seller: car.owner, participants: [buyer._id, car.owner] });
     const lines = [
       [buyer._id, `Hi, is the ${car.brand} ${car.model} still available?`],
@@ -204,8 +237,8 @@ const run = async () => {
 
   // ---- reports ----
   for (let i = 0; i < 6; i++) {
-    const car = published[(i + 20) % published.length];
-    const reporter = pick(sellers.filter((s) => !s._id.equals(car.owner)));
+    const car = published[(i + 6) % published.length];
+    const reporter = otherDemo(car.owner);
     await Report.create({
       car: car._id,
       reportedBy: reporter._id,
