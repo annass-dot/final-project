@@ -13,7 +13,9 @@ const app = createApp();
 const setupDatabase = () => {
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create();
-    await mongoose.connect(mongo.getUri(), { dbName: "siarhub-test" });
+    // The MongoDB 7 driver loads `os` with a dynamic import(), which Jest's CommonJS
+    // sandbox cannot run, so hand it the module directly.
+    await mongoose.connect(mongo.getUri(), { dbName: "siarhub-test", runtimeAdapters: { os: require("os") } });
     await Promise.all(Object.values(mongoose.models).map((m) => m.init()));
   });
 
