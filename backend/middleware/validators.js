@@ -11,9 +11,11 @@ const password = body("password")
   .isString()
   .isLength({ min: 8, max: 128 })
   .withMessage("Password must be 8-128 characters")
-  .matches(/[A-Za-z]/)
+  // Unicode-aware: any script's letters/digits count (e.g. Arabic keyboard layouts),
+  // so "zxmn1357" typed on an Arabic layout is not rejected as "no letter".
+  .matches(/\p{L}/u)
   .withMessage("Password must contain a letter")
-  .matches(/\d/)
+  .matches(/\p{Nd}/u)
   .withMessage("Password must contain a number");
 
 const signup = [
