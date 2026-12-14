@@ -6,7 +6,7 @@ SiarHub is a full-stack, multi-user marketplace where people list new and used c
 
 | | URL |
 |---|---|
-| 🌐 Live web app | **https://siarhub.vercel.app** *(replace after deploying)* |
+| 🌐 Live web app | **https://siarhub.vercel.app** |
 | ⚙️ Live API | **https://final-project-production-296b4e95.up.railway.app/api/v1** |
 | ❤️ Health check | https://final-project-production-296b4e95.up.railway.app/api/health |
 | 📘 API docs (Swagger UI) | https://final-project-production-296b4e95.up.railway.app/api/v1/docs |
@@ -158,10 +158,12 @@ The step-by-step guide is in [docs/deployment.md](docs/deployment.md). In short:
 
 ## Team & workflow
 
-| Member | Main areas |
-|---|---|
-| *Name 1* | Backend API, auth & RBAC, tests |
-| *Name 2* | Frontend, dashboard & charts, accessibility |
-| *Name 3* | Real-time chat, background jobs, DevOps |
+| Member | Student ID | Main areas |
+|---|---|---|
+| **Anas Ibrahem** (team leader) | 692400562 | Planning and requirements, back-end architecture, auth & RBAC, security, deployment and CI/CD |
+| **Anas Ahmed** | 692400278 | Database design (ERD, schemas, indexes, migrations, seed), car listings API, moderation, reports and reviews |
+| **Amr Ahmed** | 692400156 | Angular setup and routing, public pages, login/register, sell-a-car form, responsive design |
+| **Mohamed Ahmed** | 692400198 | User and admin dashboards, Chart.js analytics, statistics API, admin pages, notifications |
+| **Zeyad Mohamed** | 692400575 | Real-time chat (Socket.IO), background jobs and e-mails, Cloudinary uploads, tests, API docs |
 
 Work happens on feature branches (`feature/<topic>`) and is merged to `main` through reviewed pull requests. See [CONTRIBUTING.md](CONTRIBUTING.md).
